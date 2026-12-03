@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.83';
+const UI_VER = 'YTD_UI_V0.1.84';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,6 +36,10 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
+  ['YTD_V0.1.25（外殼）／YTD_UI_V0.1.84（IG 登入）', [
+    'IG 貼代碼改成三格：sessionid、csrftoken、ds_user_id（只貼 sessionid，剛解鎖或改過密碼的帳號 IG 常常不認）',
+    '修正「Too many follow-up requests」：IG 不認登入時會一直轉址，以前 App 會跟著轉 20 次（等於問 IG 二十幾次）。新外殼完全不跟轉址；遇到這種情況 IG 下載立刻全部暫停，直到你重貼',
+    '問 IG 時跟網頁版一樣帶上 csrftoken']],
   ['YTD_UI_V0.1.83（保護 IG 帳號）', [
     '修正：IG 回「太頻繁／請稍候」之後，排隊中的 IG 還會每 2～5 秒繼續去問，可能害帳號被鎖。現在 IG 一說太頻繁，所有 IG 下載立刻暫停 2 小時，時間到自己繼續；說登入有問題就暫停到你重貼 sessionid',
     '所有問 IG 的動作（下載、貼網址預覽、看帳號、搜尋帳號）都排同一條隊：每次至少隔 10～20 秒、一小時最多 30 次，每 10 則再休息 5～10 分鐘',
@@ -68,7 +72,7 @@ const SITES = [
   { k: 'Bilibili', ab: 'B站', re: /(^|\.)(bilibili\.com|b23\.tv|bilibili\.tv)$/, home: 'https://m.bilibili.com', lv: 'g', note: '一般影片可以；登入後才有 1080P 以上，大會員內容要大會員帳號。', ck: 'bilibili', login: 'https://passport.bilibili.com/h5-app/passport/login', dom: 'bilibili.com,www.bilibili.com,m.bilibili.com,passport.bilibili.com', search: 'bilisearch' },
   { k: '抖音', ab: '抖音', re: /(^|\.)(douyin\.com|iesdouyin\.com)$/, home: 'https://www.douyin.com', lv: 'y', note: '常改版失效，失敗先更新核心；登入後比較穩。', ck: 'douyin', login: 'https://www.douyin.com', dom: 'douyin.com,www.douyin.com,iesdouyin.com' },
   { k: 'X', ab: 'X', re: /(^|\.)(x\.com|twitter\.com)$/, home: 'https://x.com', lv: 'g', note: '公開貼文可以；敏感內容要登入。', ck: 'x', login: 'https://x.com/i/flow/login', dom: 'x.com,twitter.com' },
-  { k: 'Instagram', ab: 'IG', re: /(^|\.)(instagram\.com|instagr\.am)$/, home: 'https://www.instagram.com', lv: 'g', note: '照片、影片、多張貼文、限時動態都可以。用「貼代碼」貼上 sessionid（不用在 App 裡登入）。', codeOnly: true, ck: 'instagram', login: 'https://www.instagram.com/accounts/login/', dom: 'instagram.com,www.instagram.com' },
+  { k: 'Instagram', ab: 'IG', re: /(^|\.)(instagram\.com|instagr\.am)$/, home: 'https://www.instagram.com', lv: 'g', note: '照片、影片、多張貼文、限時動態都可以。用「貼代碼」貼上 sessionid、csrftoken、ds_user_id 三個值（不用在 App 裡登入）。為了保護帳號，IG 會抓得比較慢。', codeOnly: true, ck: 'instagram', login: 'https://www.instagram.com/accounts/login/', dom: 'instagram.com,www.instagram.com' },
   { k: 'Facebook', ab: 'FB', re: /(^|\.)(facebook\.com|fb\.watch)$/, home: 'https://m.facebook.com', lv: 'y', note: '公開影片、Reels 可以；社團、私人的要用「貼代碼」。', codeOnly: true, ck: 'facebook', login: 'https://m.facebook.com/login', dom: 'facebook.com,www.facebook.com,m.facebook.com' },
   { k: '小紅書', ab: '小紅書', re: /(^|\.)(xiaohongshu\.com|xhslink\.com)$/, home: 'https://www.xiaohongshu.com', lv: 'y', note: '影片筆記可以，時好時壞。', ck: 'xiaohongshu', login: 'https://www.xiaohongshu.com', dom: 'xiaohongshu.com,www.xiaohongshu.com' },
   { k: '微博', ab: '微博', re: /(^|\.)(weibo\.com|weibo\.cn)$/, home: 'https://m.weibo.cn', lv: 'y', note: '部分影片要登入。', ck: 'weibo', login: 'https://passport.weibo.com/sso/signin', dom: 'weibo.com,www.weibo.com,m.weibo.cn,weibo.cn,passport.weibo.com' },
@@ -164,7 +168,7 @@ function igReadyAt() {                                    // 最快什麼時候�
   return Math.max(igBlockAt(), quota, igLast + IG_GAP);
 }
 function igBlock(ms, why) { LS('igBlock', Date.now() + ms); LS('igWhy', why); toast(why, 6000); }
-const igCoolMsg = () => { const t = igBlockAt(); return t > Date.now() ? (t - Date.now() > 86400e3 ? 'IG 已暫停：到「平台」重貼 sessionid 後才會繼續' : `IG 暫停中，${fmtTime(t)} 後自動繼續`) : ''; };
+const igCoolMsg = () => { const t = igBlockAt(); return t > Date.now() ? (t - Date.now() > 86400e3 ? 'IG 已暫停：到「平台」→ Instagram 重貼三個值後才會繼續' : `IG 暫停中，${fmtTime(t)} 後自動繼續`) : ''; };
 async function igGate() {
   if (igBlockAt() > Date.now()) throw new Error('IG_COOL');
   const wait = igReadyAt() - Date.now(); if (wait > 0) { if (wait > 5 * 60e3) throw new Error('IG_COOL'); await sleep(wait + Math.random() * IG_JIT); }
@@ -178,11 +182,13 @@ async function igGet(path) {
   try { return igCheck(r); } catch (e) {
     const m = String(e.message);
     if (/IG_RATE/.test(m)) igBlock(IG_COOL, 'IG 說太頻繁了：IG 下載先全部暫停 2 小時，時間到會自己繼續');
-    else if (/IG_LOGIN/.test(m)) igBlock(3650 * 86400e3, 'IG 不認登入資料：IG 下載先全部暫停，到「平台」重貼 sessionid 才會繼續');
+    else if (/IG_LOGIN/.test(m)) igBlock(3650 * 86400e3, 'IG 不認登入資料：IG 下載先全部暫停，到「平台」重貼三個值才會繼續');
     throw e;
   }
 }
 function igCheck(r) {
+  // IG 一直轉址（舊外殼會跟著轉 20 次報「Too many follow-up requests」；新外殼直接回 REDIRECT）＝不認這組登入，或要你去驗證
+  if ((r.status >= 300 && r.status < 400) || /follow-up requests|^REDIRECT/i.test(r.body || '')) throw new Error('IG_LOGIN' + (/challenge|checkpoint/i.test(r.body || '') ? ' IG_VERIFY' : '') + ` [${r.status}] ` + String(r.body || '').slice(0, 90));
   const det = t => ` [${r.status}] ${String(t || '').replace(/\s+/g, ' ').slice(0, 90)}`;
   let j; try { j = JSON.parse(r.body); } catch (e) { throw new Error((r.status === 429 ? 'IG_RATE' : (r.status === 401 || r.status === 403 || /login|<html/i.test(r.body || '')) ? 'IG_LOGIN' : 'IG_HTTP') + det(r.body)); }
   if (j.status === 'fail' || j.require_login) throw new Error(((r.status === 429 || /wait|few minutes/i.test(j.message || '')) ? 'IG_RATE' : (j.require_login || /login|checkpoint/i.test(j.message || '')) ? 'IG_LOGIN' : 'IG_NONE') + det(j.message || (j.require_login ? 'require_login' : '')));
@@ -209,6 +215,16 @@ const igMemo = {};   // 同一則 30 分鐘內不再問 IG
 async function igFetch(u) { const k = igCode(u); if (!k) throw new Error('IG_URL'); const m = igMemo[k.code]; if (m && Date.now() - m.t < 1800e3) return m.d; const d = await igFetch0(k); igMemo[k.code] = { t: Date.now(), d }; return d; }
 async function igFetch0(k) { const j = await igGet(`media/${k.pk || igPk(k.code)}/info/`); const it = j.items && j.items[0]; if (!it) throw new Error('IG_NONE'); return igParse(it); }
 // 每個平台「貼代碼」登入要找的 Cookie 名稱（沒列的就貼整串「名稱=值; 名稱=值」）
+// IG 要三個值一起貼（只有 sessionid，剛解鎖或改過密碼的帳號 IG 常常不認，會一直轉址）
+const IG_CK = [['sessionid', '登入身分'], ['csrftoken', '防偽驗證'], ['ds_user_id', '你的帳號編號（一串數字）']];
+function igCkText() {
+  const v = k => { const el = $('#ck_' + k); return el ? el.value.trim().replace(/^["']|["']$/g, '').replace(new RegExp('^' + k + '\\s*[=\\t]\\s*'), '') : ''; };
+  const first = v('sessionid');
+  if (/;/.test(first) && /csrftoken=/.test(first)) return first;         // 整串貼在第一格也可以
+  const miss = IG_CK.map(([k]) => k).filter(k => !v(k));
+  if (miss.length) { toast('還少了：' + miss.join('、') + '（三個都要貼）', 4000); return ''; }
+  return IG_CK.map(([k]) => k + '=' + (k === 'sessionid' ? v(k).replace(/:/g, '%3A') : v(k))).join('; ');
+}
 const CK_CODE = { instagram: 'sessionid', bilibili: 'SESSDATA', tiktok: 'sessionid', douyin: 'sessionid', x: 'auth_token', weibo: 'SUB', xiaohongshu: 'web_session', niconico: 'user_session' };
 function req(kind, fn) { const id = kind + (++reqSeq); pend[id] = fn; return id; }
 function settle(id, v) { const f = pend[id]; if (f) { delete pend[id]; f(v); } }
@@ -220,7 +236,8 @@ function friendly(m, site) {
   const igDet = (m.match(/\[\d+\][^]*$/) || [''])[0].trim();
   if (/IG_RATE/.test(m)) return 'IG 說太頻繁了。App 已經把 IG 下載全部暫停 2 小時，時間到會自己繼續，不用按重試。' + (igDet ? `（IG 回應 ${igDet}）` : '');
   if (/IG_COOL/.test(m)) return igCoolMsg() || 'IG 暫停中，稍後自動繼續';
-  if (/IG_LOGIN/.test(m)) return 'IG 不認這組登入資料。到「平台」→ Instagram：按「重貼」貼新的 sessionid；。' + (igDet ? `（IG 回應 ${igDet}）` : '');
+  if (/IG_VERIFY/.test(m)) return 'IG 要你先驗證帳號。先用 IG App 或電腦瀏覽器登入、照指示驗證，再到「平台」→ Instagram 按「重貼」貼新的三個值。IG 下載已全部暫停。';
+  if (/IG_LOGIN/.test(m)) return 'IG 不認這組登入資料。到「平台」→ Instagram 按「重貼」，貼新的 sessionid、csrftoken、ds_user_id 三個值。IG 下載已全部暫停，貼好才會繼續。' + (igDet ? `（IG 回應 ${igDet}）` : '');
 
   if (/TG_LOGIN/.test(m)) return 'Telegram 還沒登入，到「平台」→ Telegram 登入你的帳號。';
   if (/TG_NOMSG/.test(m)) return 'Telegram 找不到這則訊息（可能被刪了，或是私人頻道你沒有加入）。';
@@ -1282,8 +1299,8 @@ function drawSites() {
       ${logged ? `<span class="ok-t"> · 已登入 ${fmtTime(c.time)}</span>` : ''}<span class="site-d" style="display:block">${esc(s.note)}</span></span>
       <span class="site-acts">${s.tg && has('tgInfo') ? (tgS.state === 'ready' ? '<button class="btn sm ghost" data-a="tgOut" type="button">登出</button>' : '<button class="btn sm" data-a="tgOpen" type="button">登入</button>') : ''}${s.ck && canLogin ? (logged ? '<button class="btn sm ghost" data-a="code" type="button">重貼</button><button class="btn sm ghost" data-a="logout" type="button">登出</button>' : (s.codeOnly ? '<button class="btn sm" data-a="code" type="button">貼代碼</button>' : '<button class="btn sm" data-a="login" type="button">登入</button><button class="btn sm ghost" data-a="code" type="button">貼代碼</button>')) : ''}</span></div>
       ${s.tg && tgOpen && has('tgInfo') && tgS.state !== 'ready' ? tgBox() : ''}${s.tg && tgS.state === 'ready' ? `<div class="mut small" style="padding:0 4px">已登入 Telegram${tgS.me ? '：' + esc(tgS.me) : ''}</div>` : ''}
-      ${codeFor === i ? `<div class="codebox" data-i="${i}"><span class="mut small">${CK_CODE[s.ck] ? `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Application（應用程式）→ 左邊 Cookies → 找到 <b>${CK_CODE[s.ck]}</b>，複製它的 Value 貼到這裡。也可以貼整串「名稱=值; 名稱=值」。` : `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Network → 點任一個請求 → 把 Cookie 那一整串貼到這裡（名稱=值; 名稱=值）。`}</span>
-        <input id="codeIn" type="text" autocomplete="off" spellcheck="false" placeholder="${CK_CODE[s.ck] ? '貼上 ' + CK_CODE[s.ck] + ' 的值' : '貼上整串 Cookie'}">
+      ${codeFor === i ? `<div class="codebox" data-i="${i}"><span class="mut small">${s.ck === 'instagram' ? '電腦 Chrome 登入 IG → 按 F12 → Application（應用程式）→ 左邊 Cookies → https://www.instagram.com，找到下面三個名稱，各複製 Value 貼進去（三個都要）。' : CK_CODE[s.ck] ? `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Application（應用程式）→ 左邊 Cookies → 找到 <b>${CK_CODE[s.ck]}</b>，複製它的 Value 貼到這裡。也可以貼整串「名稱=值; 名稱=值」。` : `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Network → 點任一個請求 → 把 Cookie 那一整串貼到這裡（名稱=值; 名稱=值）。`}</span>
+        ${s.ck === 'instagram' ? IG_CK.map(([k, t]) => `<label class="ckf"><b>${k}</b><small>${t}</small><input id="ck_${k}" type="text" autocomplete="off" spellcheck="false" placeholder="貼上 ${k} 的 Value"></label>`).join('') : `<input id="codeIn" type="text" autocomplete="off" spellcheck="false" placeholder="${CK_CODE[s.ck] ? '貼上 ' + CK_CODE[s.ck] + ' 的值' : '貼上整串 Cookie'}">`}
         <div class="row"><button class="btn sm primary" data-a="codeSave" type="button">儲存</button><button class="btn sm ghost" data-a="codeNo" type="button">取消</button></div></div>` : ''}`;
   }).join('');
   $('#ckSite').innerHTML = SITES.filter(s => s.ck).map(s => `<option value="${s.ck}">${esc(s.k)}</option>`).join('');
@@ -1302,13 +1319,13 @@ $('#sites').onclick = e => {
   const s = SITES[+b.closest('[data-i]').dataset.i];
   if (b.dataset.a === 'code') { codeFor = SITES.indexOf(s); drawSites(); const el = $('#codeIn'); if (el) el.focus(); return; }
   if (b.dataset.a === 'codeNo') { codeFor = -1; drawSites(); return; }
-  if (b.dataset.a === 'codeSave') { if (saveCode(s, $('#codeIn').value)) { codeFor = -1; drawSites(); toast(`${s.k} 的登入資料已儲存`); } return; }
+  if (b.dataset.a === 'codeSave') { if (saveCode(s, s.ck === 'instagram' ? igCkText() : $('#codeIn').value)) { codeFor = -1; drawSites(); toast(`${s.k} 的登入資料已儲存`); } return; }
   if (b.dataset.a === 'home') { if (has('browse')) N.browse(s.home, 'browse', '', ''); else call('openUrl', s.home); }
   else if (b.dataset.a === 'login') { N.browse(s.login, 'login', s.ck, s.dom); toast('登入後按右上角「完成登入」', 4500); }
   else if (b.dataset.a === 'logout') { N.clearCookies(s.ck); drawSites(); toast(`${s.k} 已登出`); }
 };
 function saveCode(s, text) {
-  text = String(text || '').trim().replace(/^cookie:\s*/i, ''); const n = CK_CODE[s.ck];
+  text = String(text || '').trim().replace(/^cookie:\s*/i, ''); if (!text) return false; const n = CK_CODE[s.ck];
   const d = '.' + s.dom.split(',')[0].replace(/^(www|m)\./, '');
   let pairs = [];
   if (/;/.test(text) || (n && text.startsWith(n + '=')) || (!n && /=/.test(text))) pairs = text.split(/;\s*/).map(p => { const i = p.indexOf('='); return i > 0 && p.slice(i + 1).trim() ? [p.slice(0, i).trim(), p.slice(i + 1).trim()] : null; }).filter(Boolean);

@@ -12,25 +12,29 @@ object Net {
     const val UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
     /** 把 cookies.txt（Netscape 格式）變成 "a=b; c=d" */
-    fun cookieHeader(key: String): String {
-        if (key.isEmpty()) return ""
-        val f = Engine.cookieFile(key); if (!f.exists()) return ""
+    fun cookieHeader(key: String): String = cookieMap(key).entries.joinToString("; ") { it.key + "=" + it.value }
+    fun cookieMap(key: String): Map<String, String> {
+        if (key.isEmpty()) return emptyMap()
+        val f = Engine.cookieFile(key); if (!f.exists()) return emptyMap()
         val seen = LinkedHashMap<String, String>()
         f.readLines().forEach { raw ->
             val line = if (raw.startsWith("#HttpOnly_")) raw.removePrefix("#HttpOnly_") else raw
             if (line.isBlank() || line.startsWith("#")) return@forEach
             val p = line.split("\t"); if (p.size >= 7) seen[p[5]] = p[6]
         }
-        return seen.entries.joinToString("; ") { it.key + "=" + it.value }
+        return seen
     }
 
     private fun open(url: String, method: String, headers: JSONObject?, cookies: String, body: String?): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 20000; c.readTimeout = 60000; c.instanceFollowRedirects = true
+        // IG 不自動跟轉址：IG 不認登入時會一直轉來轉去，跟著走一次就是問 IG 二十幾次（帳號會被鎖）
+        val ig = c.url.host.let { it == "instagram.com" || it.endsWith(".instagram.com") }
+        c.connectTimeout = 20000; c.readTimeout = 60000; c.instanceFollowRedirects = !ig
         c.requestMethod = method.ifEmpty { "GET" }
         c.setRequestProperty("User-Agent", UA)
         if (headers != null) { val it = headers.keys(); while (it.hasNext()) { val k = it.next(); c.setRequestProperty(k, headers.optString(k)) } }
         val ck = cookieHeader(cookies); if (ck.isNotEmpty()) c.setRequestProperty("Cookie", ck)
+        if (ig) cookieMap(cookies)["csrftoken"]?.let { c.setRequestProperty("X-CSRFToken", it) }   // 跟網頁版一樣帶上
         if (!body.isNullOrEmpty()) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }
         return c
     }
@@ -39,6 +43,7 @@ object Net {
         val c = open(url, method, headers, cookies, body)
         try {
             val code = c.responseCode
+            if (code in 300..399) return code to ("REDIRECT " + (c.getHeaderField("Location") ?: ""))   // 沒跟轉址：告訴畫面轉去哪
             val st = if (code in 200..299) c.inputStream else c.errorStream
             val bytes = st?.use { s ->
                 val o = ByteArrayOutputStream(); val buf = ByteArray(65536)

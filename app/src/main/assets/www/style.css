@@ -369,3 +369,5 @@ body[data-p="dl"] main{max-width:1280px}
 #p_dl .stage{margin-top:0;height:calc(var(--vh,1vh)*72 - 60px)}
 #p_dl .stage.batch,#p_dl .stage.bare,#p_dl .stage.empty{height:auto}
 }
+.ckf{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:13px}
+.ckf small{color:var(--mut)}
