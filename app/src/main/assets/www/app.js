@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.109';
+const UI_VER = 'YTD_UI_V0.1.110';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.109（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.110（不登入優先＋所有平台都不猛問）', [
+    'IG 從帳號頁選的貼文放太久，圖片網址過期而失敗時，按重試會重新抓新的網址',
     '有網站暫停中時，下面「平台」分頁會亮一個橘點，點進去看「安全狀態」',
     '複製或分享 TikTok 帳號、YouTube 頻道／播放清單時不自動下載（一次會抓很多支），放進網址框讓你自己決定；預覽頻道只看前 100 支，不把整個頻道翻完',
     '複製或分享的是 IG 帳號（不是貼文）時，不再當成下載失敗；會放進網址框，按一下就打開帳號頁',
@@ -1286,7 +1287,7 @@ function act(j, a) {
   if (a === 'cancel') { j.stop = 1; if (j.state === 'wait' || j.igWait) { j.igWait = false; j.state = 'cancel'; j.msg = '已取消'; drawCard(j); saveQ(); } else call('cancel', j.pid); }
   else if (a === 'open') playF(j.files, j.title, j.id === stg.id ? stg.idx : 0);
   else if (a === 'share') shareF(f);
-  else if (a === 'retry') { j.noAnon = false; j.rl = 0; if (j.site === 'Instagram' && igCoolMsg()) toast(igCoolMsg() + '，會自己排隊等', 3500); j.noHd = false; j.noTg = false; j.noFast = false; j.k = 0; j.stop = 0; j.state = 'wait'; j.msg = ''; drawCard(j); pump(); saveQ(); }
+  else if (a === 'retry') { j.noAnon = false; j.rl = 0; if (j.site === 'Instagram') j.igData = null; /* IG 圖片網址會過期：重試時重新抓 */ if (j.site === 'Instagram' && igCoolMsg()) toast(igCoolMsg() + '，會自己排隊等', 3500); j.noHd = false; j.noTg = false; j.noFast = false; j.k = 0; j.stop = 0; j.state = 'wait'; j.msg = ''; drawCard(j); pump(); saveQ(); }
   else if (a === 'detail') toast(String(j.raw || j.msg).slice(-300), 7000);
   else if (a === 'sites') page('sites');
   else if (a === 'x') { const i = Q.indexOf(j); if (i >= 0) Q.splice(i, 1); drawStage(); counts(); saveQ(); }
