@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.122';
+const UI_VER = 'YTD_UI_V0.1.123';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.122（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.123（12/6 不登入優先＋保護帳號）', [
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則。限時動態、更多貼文才要小號',
@@ -242,6 +242,8 @@ function igEmbedParse(h, code) {   // 嵌入頁 → 跟其他地方一樣的格�
   const raw = h.match(/\\?"video_url\\?":\\?"(https:[^"]+?)\\?"/);   // 結構改了也試著從原始文字找影片網址
   if (raw) { try { return one(JSON.parse('"' + raw[1].replace(/\\\//g, '/') + '"'), true); } catch (e) {} }
   if (im && !/"is_video":true|video_url|GraphVideo/.test(h)) return one(im[1].replace(/&amp;/g, '&'), false);
+  const rawImg = !/"is_video\\?":true|video_url|GraphVideo/.test(h) && h.match(/\\?"display_url\\?":\\?"(https:[^"]+?)\\?"/);   // 照片也試著從原始文字找
+  if (rawImg) { try { return one(JSON.parse('"' + rawImg[1].replace(/\\\//g, '/') + '"'), false); } catch (e) {} }
   return null;
 }
 window.onWebGet = s => { const r = JSON.parse(s); settle(r.id, r); };

@@ -117,6 +117,17 @@ def keep_alive_while_waiting(pw):   # 排隊等間隔時告訴外殼保持背景
     p.ev("S.ttHd=false; ['1','2'].forEach(i=>enqueue('https://www.tiktok.com/@a/video/'+i,'best',null,{})); pump();"); p.wait(15000)
     w = p.ev("__calls.filter(x=>/^W/.test(x))"); assert 'W1' in w and w[-1] == 'W0', w; p.close()
 
+@test
+def ig_embed_parse(pw):   # 嵌入頁各種寫法都讀得懂；影片貼文只有封面時不要當成照片
+    p = Page(pw, mock())
+    cases = {EMBED: 2, '<img class="EmbeddedMediaImage" src="https://cdn/p.jpg">': 1, '<video src="https://cdn/r.mp4"></video>': 1,
+             '{\\"video_url\\":\\"https:\\/\\/cdn\\/w.mp4\\"}': 1, '{\\"display_url\\":\\"https:\\/\\/cdn\\/d.jpg\\"}': 1,
+             '{\\"is_video\\":true,\\"display_url\\":\\"https:\\/\\/cdn\\/d.jpg\\"}': 0, '<html>login</html>': 0}
+    for h, n in cases.items():
+        got = p.g.evaluate("h => { const d = igEmbedParse(h, 'C1'); return d ? d.items.length : 0; }", h)
+        assert got == n, (h[:60], got, n)
+    p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:
