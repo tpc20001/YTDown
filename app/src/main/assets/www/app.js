@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.107';
+const UI_VER = 'YTD_UI_V0.1.108';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.107（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.108（不登入優先＋所有平台都不猛問）', [
+    '複製或分享 TikTok 帳號、YouTube 頻道／播放清單時不自動下載（一次會抓很多支），放進網址框讓你自己決定；預覽頻道只看前 100 支，不把整個頻道翻完',
     '複製或分享的是 IG 帳號（不是貼文）時，不再當成下載失敗；會放進網址框，按一下就打開帳號頁',
     '修正：IG 限時動態就算貼了小號也抓不到；現在有登入會用登入抓，沒登入會直接說要登入（不會白白去問）',
     'IG 用登入被說太頻繁時，不登入那條也一起停 2 小時（同一台手機先完全不碰 IG）；排隊的等待說明更準',
@@ -539,7 +540,7 @@ window.onBrowse = s => {
 };
 
 // ---- 解析
-function probeSpec(u, k) { const st = siteOf(u); return JSON.stringify({ args: [...(triesFor(u)[k] || []), ['--ignore-no-formats-error'], ['--sleep-requests', '1']], cookies: cookieOk(st.ck) && !LOGIN_LAST(st.k) ? st.ck : '' }); }
+function probeSpec(u, k) { const st = siteOf(u); return JSON.stringify({ args: [...(triesFor(u)[k] || []), ['--ignore-no-formats-error'], ['--sleep-requests', '1'], ['--playlist-items', '1:100']], cookies: cookieOk(st.ck) && !LOGIN_LAST(st.k) ? st.ck : '' }); }
 function probe(u, k) {
   probeUrl = u; probeK = k; probeId = 'p' + Date.now();
   if (siteOf(u).k === 'Telegram' && has('tgJob') && tgReady()) { info = { ok: true, url: u, title: 'Telegram 貼文', heights: [], tg: true }; drawPreview(); drawQual(); return; }   // 走帳號下載，不用預覽
@@ -661,9 +662,12 @@ const isDone = u => doneKeys().includes(urlKey(u)) || u === LS('lastClip');
 // 剪貼簿只收支援的網站（避免複製到文章、別的連結就去解析）
 const goodUrl = u => siteOf(u) !== OTHER;
 function autoGo(u) { markDone(u); page('dl'); enqueue(u, S.quality, null, { sponsor: S.sponsor }); }
-function igProfileOnly(u) {   // IG 帳號網址（不是貼文）：放進網址框讓你按「打開帳號」，不自動去問 IG
-  if (siteOf(u).k !== 'Instagram' || !igUserOf(u)) return false;
-  page('dl'); urlBox.value = u; onInput(); toast('這是 IG 帳號：按下面的按鈕打開帳號頁', 3000); return true;
+// 帳號／頻道／清單網址（一次會抓很多支）：自動下載不碰，放進網址框讓你自己決定
+const isListUrl = u => /tiktok\.com\/@[^/?#]+\/?(\?|#|$)/.test(u) || /youtube\.com\/(@[^/?#]+|channel\/|c\/|user\/)[^?#]*(\?|#|$)/.test(u) && !/\/(shorts|live)\//.test(u) || /youtube\.com\/playlist\?/.test(u);
+function igProfileOnly(u) {   // IG 帳號網址（不是貼文）／其他帳號清單：放進網址框讓你按，不自動去問
+  const ig = siteOf(u).k === 'Instagram' && igUserOf(u);
+  if (!ig && !isListUrl(u)) return false;
+  page('dl'); urlBox.value = u; onInput(); toast(ig ? '這是 IG 帳號：按下面的按鈕打開帳號頁' : '這是帳號或清單（會有很多支），先不自動下載；要的話自己按下載', 3500); return true;
 }
 function checkClip() {
   if (!has('paste') || !S.clip) return;
@@ -688,7 +692,7 @@ window.onShareBg = (t, inApp) => {
   const all = [...new Set(urlsIn(t))], L = all.filter(goodUrl).length ? all.filter(goodUrl) : all.slice(0, 1);   // 有支援的網站就只抓那些；都不是就試第一個
   const say = m => inApp ? toast(m, 2500) : call('toastTop', m);
   if (!L.length) { say('分享的內容裡沒有網址'); setTimeout(() => call('bgDone'), 300); return; }
-  if (L.length === 1 && igUserOf(L[0]) && siteOf(L[0]).k === 'Instagram') { markDone(L[0]); igProfileOnly(L[0]); return; }   // 帳號：把 App 留在前面讓你按
+  if (L.length === 1 && ((igUserOf(L[0]) && siteOf(L[0]).k === 'Instagram') || isListUrl(L[0]))) { markDone(L[0]); igProfileOnly(L[0]); return; }   // 帳號：把 App 留在前面讓你按
   const fresh = L.filter(u => !seenUrl(u));
   L.forEach(markDone);
   const grp = fresh.length > 1 ? newGrp() : '';
