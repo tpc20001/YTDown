@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.96';
+const UI_VER = 'YTD_UI_V0.1.97';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.96（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.97（不登入優先＋所有平台都不猛問）', [
+    'IG App 分享出來的 /share/… 短網址也能不登入抓：先問一次它轉到哪一則（不帶登入、不跟過去），再照一般方式抓',
     '抓不到、而且是要登入的那種，下載頁會多一顆「設定登入」直接帶你到平台頁',
     '「平台」頁每個網站的說明改成先寫「不用登入能抓什麼」，要登入的情況才另外說（建議小號）',
     '播放器的小工具列（逐格、A-B、重複、填滿）移到左下角、變小，左手拇指好按，也不擋畫面中間',
@@ -254,6 +255,16 @@ async function igPubGate() {
   igPubLast = Date.now(); LS('igPubHits', [...igPubHits(), igPubLast]);
 }
 async function igPub(u) {
+  if (/instagram\.com\/share\//.test(u)) {        // IG App「分享」有時給 /share/… 短網址：先問一次它轉去哪（不帶登入、不跟過去）
+    const m0 = igPubMemo[u]; if (m0) u = m0.to; else {
+      await igPubGate();
+      const r = await httpReq({ url: u, cookies: '', headers: { Referer: 'https://www.instagram.com/' } }), b = String(r.body || '');
+      const loc = (b.match(/^REDIRECT (\S+)/) || [])[1] || (b.match(/property="og:url" content="([^"]+)"/) || [])[1] || '';
+      if (/accounts\/login|challenge/.test(loc)) { igPubCool(); throw new Error('IG_COOL'); }
+      if (!loc || !igCode(loc) || /\/share\//.test(loc)) throw new Error('IG_NONE');
+      igPubMemo[u] = { t: Date.now(), to: loc }; u = loc;
+    }
+  }
   const k = igCode(u); if (!k || !k.code) throw new Error('IG_URL');
   const m0 = igPubMemo[k.code]; if (m0 && Date.now() - m0.t < 1800e3) return m0.d;
   let d = null;
