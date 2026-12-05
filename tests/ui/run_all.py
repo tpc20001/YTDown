@@ -1,0 +1,88 @@
+"""跑全部畫面測試：python3 tests/ui/run_all.py [名稱…]。每一項印 PASS／FAIL。"""
+import sys, os, subprocess, json, time, traceback
+from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(__file__))
+from harness import Page, mock, http_reply, WWW
+
+T = {}
+def test(f): T[f.__name__] = f; return f
+
+@test
+def smoke(pw):   # 每個分頁都打得開、沒有錯誤
+    p = Page(pw, mock())
+    for pg in ['dl', 'hist', 'sites', 'upd', 'set']: p.ev(f"page('{pg}')"); p.wait(200)
+    assert not p.errors, p.errors; p.close()
+
+@test
+def site_gap(pw):   # 同一個網站兩則之間要隔開（TikTok 至少 8 秒）
+    p = Page(pw, mock(job="s=>{const o=JSON.parse(s); __calls.push(Date.now()); setTimeout(()=>onDone(JSON.stringify({id:o.id,ok:true,files:[{name:'a.mp4',uri:'x',mime:'video/mp4'}]})),100)}"))
+    p.ev("S.ttHd=false; ['1','2'].forEach(i=>enqueue('https://www.tiktok.com/@a/video/'+i,'best',null,{})); pump();"); p.wait(15000)
+    t = p.ev("__calls.filter(x=>typeof x==='number')"); assert len(t) == 2 and t[1] - t[0] >= 8000, t; p.close()
+
+@test
+def rate_pause(pw):   # 網站說太頻繁：只問一次，整個網站暫停
+    p = Page(pw, mock(job="s=>{const o=JSON.parse(s); __calls.push('J'); setTimeout(()=>onDone(JSON.stringify({id:o.id,ok:false,msg:'ERROR: HTTP Error 429: Too Many Requests'})),100)}"))
+    p.ev("S.ttHd=false; ['4','5'].forEach(i=>enqueue('https://www.tiktok.com/@a/video/'+i,'best',null,{})); pump();"); p.wait(12000)
+    assert p.ev("__calls.filter(x=>x==='J').length") == 1
+    assert p.ev("Q.every(j=>j.state==='wait')") and p.ev("!!gateMsg('TikTok')"); p.close()
+
+@test
+def login_last(pw):   # 先不登入；要登入的才用登入再試一次，而且也隔開
+    p = Page(pw, mock(cookieInfo="()=>'{\"has\":true}'", job="s=>{const o=JSON.parse(s); __calls.push([Date.now(),o.cookies]); setTimeout(()=>onDone(JSON.stringify({id:o.id,ok:false,msg:'ERROR: This video is private. Use --cookies'})),100)}"))
+    p.ev("enqueue('https://www.facebook.com/watch/?v=9','best',null,{}); pump();"); p.wait(16000)
+    c = p.ev("__calls.filter(Array.isArray)"); assert len(c) == 2 and c[0][1] == '' and c[1][1] == 'facebook' and c[1][0] - c[0][0] >= 8000, c; p.close()
+
+MEDIA = {"shortcode": "C1", "owner": {"username": "demo", "id": "9"}, "display_url": "https://cdn/x.jpg",
+         "edge_sidecar_to_children": {"edges": [{"node": {"is_video": False, "display_url": "https://cdn/1.jpg"}}, {"node": {"is_video": True, "video_url": "https://cdn/2.mp4", "display_url": "https://cdn/2.jpg"}}]}}
+EMBED = '<script>x({"contextJSON":' + json.dumps(json.dumps({"gql_data": {"shortcode_media": MEDIA}})) + '})</script>'
+
+@test
+def ig_no_login(pw):   # IG 公開貼文：不帶登入、照片影片都抓到
+    p = Page(pw, mock(http=http_reply(EMBED), fetchJob="s=>{window.__fj=JSON.parse(s); setTimeout(()=>onDone(JSON.stringify({id:__fj.id,ok:true,files:[{name:'a',uri:'x',mime:'image/jpeg'}]})),50)}"))
+    p.ev("enqueue('https://www.instagram.com/p/C1/','best',null,{}); pump();"); p.wait(3000)
+    h = p.ev("__h"); assert len(h) == 1 and 'embed' in h[0][1] and h[0][2] == '', h
+    assert p.ev("__fj.items.length") == 2 and not p.ev("LS('hist')[0].lg"); p.close()
+
+@test
+def ig_rate_stops(pw):   # 小號被說太頻繁：只問 2 次（不登入 1、帳號 1）就全停
+    p = Page(pw, mock(cookieInfo="()=>'{\"has\":true}'", http=http_reply(json.dumps({"message": "Please wait a few minutes before you try again.", "status": "fail"}), 401)))
+    p.ev("['A1','A2','A3'].forEach(c=>enqueue('https://www.instagram.com/p/'+c+'/','best',null,{})); pump();"); p.wait(25000)
+    assert len(p.ev("__h")) == 2, p.ev("__h"); assert p.ev("igBlockAt()>Date.now() && (LS('igPubBlock')||0)>Date.now()"); p.close()
+
+@test
+def ig_story_needs_login(pw):   # 限時動態沒登入：不去問，直接說要登入
+    p = Page(pw, mock(http=http_reply('')))
+    p.ev("enqueue('https://www.instagram.com/stories/x/3123456789012345678/','best',null,{}); pump();"); p.wait(2000)
+    assert p.ev("__h.length") == 0 and '限時動態' in p.ev("Q[0].msg"); p.close()
+
+@test
+def list_url_not_auto(pw):   # 分享帳號／頻道網址：不自動下載
+    p = Page(pw, mock())
+    p.ev("onShareBg('https://www.tiktok.com/@someone')"); p.wait(500)
+    assert p.ev("Q.length") == 0 and 'tiktok' in p.ev("urlBox.value"); p.close()
+
+@test
+def share_dup(pw):   # 同一則分享兩次（追蹤碼不同）：第二次略過
+    p = Page(pw, mock())
+    p.ev("S.conc=0; onShareBg('https://youtu.be/AAA?si=1'); onShareBg('https://youtu.be/AAA?si=2')"); p.wait(800)
+    assert p.ev("Q.length") == 1 and any('略過' in m for m in p.ev("__toastTop")), p.ev("__toastTop"); p.close()
+
+@test
+def player(pw):   # 真的影片：下載完自動播放、紀錄打開播放器
+    mp4 = '/tmp/ytd_test.mp4'
+    if not os.path.exists(mp4):
+        if subprocess.call(['ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x568:rate=30', '-t', '5', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', mp4]) != 0: print('  (沒有 ffmpeg，略過)'); return
+    p = Page(pw, mock())
+    p.ev(f"enqueue('https://youtu.be/V1','best',null,{{}}); const j=Q[0]; runInit(j,''); onDone(JSON.stringify({{id:j.pid,ok:true,files:[{{name:'v.mp4',uri:'file://{mp4}',mime:'video/mp4'}}]}}))"); p.wait(3200)
+    assert p.ev("!stageVid().paused"), 'autoplay'
+    p.ev("page('hist')"); p.wait(300); p.g.click('.tbtn'); p.wait(800)
+    assert p.ev("!pEl.hidden && !pv.paused"), 'player'; assert not p.errors, p.errors; p.close()
+
+if __name__ == '__main__':
+    names = sys.argv[1:] or list(T); bad = 0
+    with sync_playwright() as pw:
+        for n in names:
+            t0 = time.time()
+            try: T[n](pw); print(f'PASS {n} ({time.time()-t0:.0f}s)')
+            except Exception as e: bad += 1; print(f'FAIL {n}: {e}'); traceback.print_exc(limit=1)
+    print('全部通過' if not bad else f'{bad} 項失敗'); sys.exit(1 if bad else 0)
