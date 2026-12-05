@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.95';
+const UI_VER = 'YTD_UI_V0.1.96';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.95（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.96（不登入優先＋所有平台都不猛問）', [
+    '抓不到、而且是要登入的那種，下載頁會多一顆「設定登入」直接帶你到平台頁',
     '「平台」頁每個網站的說明改成先寫「不用登入能抓什麼」，要登入的情況才另外說（建議小號）',
     '播放器的小工具列（逐格、A-B、重複、填滿）移到左下角、變小，左手拇指好按，也不擋畫面中間',
     '設定頁多一段「保護你的帳號」說明；抓不到時的訊息改成「這則不登入抓不到，真的要再用小號」',
@@ -993,7 +994,7 @@ function drawStage() {
     { const v0 = stageVid(); if (v0) stageWire(v0); }      // 一顯示就接上，播不了才能馬上提示
     const acts = (j.state === 'run' || j.state === 'wait') ? '<button class="btn ghost" data-a="cancel" type="button">取消</button>'
       : j.state === 'ok' ? '<button class="btn" data-a="open" type="button">全螢幕播放</button><button class="btn ghost" data-a="share" type="button">分享</button><button class="btn ghost" data-a="x" type="button">清掉</button>'
-      : `<button class="btn" data-a="retry" type="button">重試</button>${j.state === 'bad' ? '<button class="btn ghost" data-a="detail" type="button">詳細</button>' : ''}<button class="btn ghost" data-a="x" type="button">清掉</button>`;
+      : `<button class="btn" data-a="retry" type="button">重試</button>${j.state === 'bad' ? '<button class="btn ghost" data-a="detail" type="button">詳細</button>' : ''}${j.state === 'bad' && /登入|代碼|cookies/.test(j.msg || '') ? '<button class="btn ghost" data-a="sites" type="button">設定登入</button>' : ''}<button class="btn ghost" data-a="x" type="button">清掉</button>`;
     const tags = [qShow(j.q, j.res), j.playlist ? '清單' : '', j.section ? '片段' : '', j.chapters ? '章節' : '', j.sponsor ? '跳贊助' : '', j.hdSrc ? '高畫質來源' : ''].filter(Boolean);
     box.innerHTML = `<div class="ct">${esc(j.title || j.url)}</div>
       <div class="cm"><span class="badge">${esc(j.ab)}</span>${j.uploader ? `<span>${esc(j.uploader)}</span>` : ''}${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>
@@ -1243,6 +1244,7 @@ function act(j, a) {
   else if (a === 'share') shareF(f);
   else if (a === 'retry') { j.noAnon = false; j.rl = 0; if (j.site === 'Instagram' && igCoolMsg()) toast(igCoolMsg() + '，會自己排隊等', 3500); j.noApi = false; j.noHd = false; j.noTg = false; j.noFast = false; j.k = 0; j.stop = 0; j.state = 'wait'; j.msg = ''; drawCard(j); pump(); saveQ(); }
   else if (a === 'detail') toast(String(j.raw || j.msg).slice(-300), 7000);
+  else if (a === 'sites') page('sites');
   else if (a === 'x') { const i = Q.indexOf(j); if (i >= 0) Q.splice(i, 1); drawStage(); counts(); saveQ(); }
 }
 function counts() { const n = Q.filter(j => j.state === 'run' || j.state === 'wait').length, b = $('#tabBadge'); b.hidden = !n; b.textContent = n; }
