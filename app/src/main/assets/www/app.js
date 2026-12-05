@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.111';
+const UI_VER = 'YTD_UI_V0.1.112';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -827,8 +827,8 @@ async function igStart(j) {
   } catch (e) {
     if (!j.igWait) return; j.igWait = false;
     const m = String(e.message || e);
-    if (/IG_COOL/.test(m)) { j.state = 'wait'; j.stage = ''; drawCard(j); saveQ(); setTimeout(pump, 1000); return; }   // 暫停中：回去排隊等，不算失敗
-    if (!igAccOk() && !j.noAnon && !/IG_URL|IG_COOL|IG_STORY/.test(m)) { j.noAnon = true; igNext = Date.now() + 8e3 + Math.random() * 6e3; j.state = 'wait'; j.stage = '等一下改用另一種方式（不登入）…'; drawCard(j); saveQ(); igWake(); return; }   // 沒登入：隔幾秒再交給 yt-dlp（也不帶登入）
+    if (/IG_COOL/.test(m)) { requeueJob(j); return; }   // 暫停中：回去排隊等，不算失敗
+    if (!igAccOk() && !j.noAnon && !/IG_URL|IG_COOL|IG_STORY/.test(m)) { j.noAnon = true; igNext = Date.now() + 8e3 + Math.random() * 6e3; requeueJob(j, '等一下改用另一種方式（不登入）…'); return; }   // 沒登入：隔幾秒再交給 yt-dlp（也不帶登入）
     window.onDone(JSON.stringify({ id: j.pid, ok: false, msg: m }));
   }
 }
@@ -837,7 +837,7 @@ let twNext = 0;
 async function ttStart(j) {
   runInit(j, '找高畫質來源…'); j.igWait = true;
   drawCard(j); saveQ();
-  const back = () => { j.igWait = false; j.noHd = true; j.hdSrc = false; j.state = 'wait'; j.stage = '等一下改用一般方式…'; drawCard(j); saveQ(); pump(); };   // 沒有更好的：回去排隊（照 TikTok 的間隔）再照原本方式
+  const back = () => { j.igWait = false; j.noHd = true; j.hdSrc = false; requeueJob(j, '等一下改用一般方式…'); };   // 沒有更好的：回去排隊（照 TikTok 的間隔）再照原本方式
   try {
     const wait = twNext - Date.now(); twNext = Math.max(Date.now(), twNext) + 1300; if (wait > 0) await sleep(wait);   // 這個服務一秒只能問一次
     const r = await httpReq({ url: 'https://www.tikwm.com/api/?hd=1&url=' + encodeURIComponent(j.url) });
@@ -889,6 +889,7 @@ const RATE_RE = /HTTP Error 429|Too Many Requests|rate.?limit|Please wait a few|
 const LOGIN_RE = /log ?in|sign in|cookies|private|confirm your age|age.?restricted|members.?only|登入|登录/i;
 // 先不登入：這些網站第一次一律不帶你的登入，真的要登入（私人、年齡限制）才用（Bilibili／niconico 不登入畫質會變差，照舊帶）
 const LOGIN_LAST = s => !['Bilibili', 'niconico'].includes(s);
+function requeueJob(j, st) { j.state = 'wait'; j.stage = st || ''; drawCard(j); saveQ(); pump(); }   // 重試也要排隊（照閘門的間隔），不馬上再問
 function startJob(j) {
   if (!['Telegram', 'Instagram'].includes(j.site)) gateHit(j.site);
   if (j.site === 'Telegram' && has('tgJob') && tgReady() && !j.noTg) { tgStartJob(j); return; }
@@ -934,7 +935,7 @@ setInterval(() => {                                                          // 
 window.onDone = s => {
   const p = typeof s === 'string' ? JSON.parse(s) : s, j = byPid(p.id); if (!j) return;
   if (j.stuck && !p.ok) { p.msg = j.stuck; j.stuck = ''; }
-  const requeue = st => { j.state = 'wait'; j.stage = st; drawCard(j); saveQ(); pump(); };   // 重試也要排隊（照閘門的間隔），不馬上再問
+  const requeue = st => requeueJob(j, st);
   if (!p.ok && !j.stop && j.site !== 'Instagram' && RATE_RE.test(p.msg || '') && !j.rl) { j.rl = 1; gateCool(j.site); requeue(gateMsg(j.site)); return; }
   if (!p.ok && !j.stop && p.msg !== '已取消' && !j.ck && LOGIN_RE.test(p.msg || '') && cookieOk(siteOf(j.url).ck) && LOGIN_LAST(j.site)) { j.ck = 1; requeue('不登入抓不到，改用登入再試一次…'); return; }
   if (!p.ok && j.fast && !j.noFast && !j.stop && p.msg !== '已取消' && !/Private|unavailable|removed|No space/i.test(p.msg || '')) { j.noFast = true; requeue('多線下載失敗，等一下改回一般方式…'); return; }
