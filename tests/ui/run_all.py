@@ -88,6 +88,29 @@ def clipboard(pw):   # 剪貼簿：影片網址直接下載；文章不理；同
     p.ev("__clip='https://www.instagram.com/reel/XYZ/?igsh=bbb'; onFocusWin()"); p.wait(800)
     assert p.ev("Q.length") == 1, 'dup'; p.close()
 
+@test
+def ig_share_short(pw):   # IG /share/ 短網址：問一次轉址（不帶登入）再抓
+    img = json.dumps('<img class="EmbeddedMediaImage" src="https://cdn/p.jpg">')
+    p = Page(pw, mock(http="(id,spec)=>{const u=JSON.parse(spec).url; __h.push(u); const sh=u.includes('/share/'); setTimeout(()=>onHttp(JSON.stringify({id,ok:true,status:sh?302:200,body:sh?'REDIRECT https://www.instagram.com/reel/REAL1/':%s})),30)}" % img,
+                      fetchJob="s=>{window.__fj=JSON.parse(s); setTimeout(()=>onDone(JSON.stringify({id:__fj.id,ok:true,files:[{name:'a',uri:'x',mime:'image/jpeg'}]})),50)}"))
+    p.ev("enqueue('https://www.instagram.com/share/reel/BAabc','best',null,{}); pump();"); p.wait(20000)
+    h = p.ev("__h"); assert len(h) == 2 and 'REAL1/embed' in h[1], h; assert p.ev("Q[0].state") == 'ok'; p.close()
+
+@test
+def ig_profile_no_login(pw):   # IG 帳號頁不登入：用公開資料看最新 12 則
+    nodes = [{"node": {"shortcode": "S%d" % i, "display_url": "https://cdn/a.jpg", "is_video": False}} for i in range(12)]
+    body = json.dumps({"data": {"user": {"id": "77", "is_private": False, "edge_owner_to_timeline_media": {"count": 99, "edges": nodes}}}})
+    p = Page(pw, mock(http=http_reply(body)))
+    p.ev("openIg('demo')"); p.wait(3000)
+    assert p.ev("IGP.posts.length") == 12 and p.ev("__h[0][2]") == '' and 'web_profile_info' in p.ev("__h[0][1]"); p.close()
+
+@test
+def tiktok_hd_fallback(pw):   # TikTok 高畫質來源找不到：隔開再改用一般方式
+    p = Page(pw, mock(http=http_reply(json.dumps({"code": -1})), job="s=>__calls.push(Date.now())"))
+    p.ev("S.ttHd=true; enqueue('https://www.tiktok.com/@u/video/7','best',null,{}); pump();"); p.wait(16000)
+    h = p.ev("__h"); j = p.ev("__calls.filter(x=>typeof x==='number')")
+    assert len(h) == 1 and len(j) == 1 and j[0] - h[0][0] >= 8000, (h, j); p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:
