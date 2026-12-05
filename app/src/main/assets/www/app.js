@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.93';
+const UI_VER = 'YTD_UI_V0.1.94';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.93（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.94（不登入優先＋所有平台都不猛問）', [
+    '播放器的小工具列（逐格、A-B、重複、填滿）移到左下角、變小，左手拇指好按，也不擋畫面中間',
     '設定頁多一段「保護你的帳號」說明；抓不到時的訊息改成「這則不登入抓不到，真的要再用小號」',
     '紀錄裡有用到登入的那幾則，會多一個橘色「用登入」標籤，一眼看得出哪些沒碰帳號',
     'YouTube 說「懷疑是機器人」時，整個 YouTube 暫停一段時間自己繼續，訊息也改成不要急著登入',
