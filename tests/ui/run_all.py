@@ -148,6 +148,13 @@ def ig_repaste_same_keeps_block(pw):   # IG 小號被擋：重貼同一個帳號
     p.ev(f"saveCode({s}, 'sessionid=BBB; ds_user_id=2; csrftoken=c')"); assert p.ev("LS('igBlock')") == 0
     assert 'AAA' not in p.ev("JSON.stringify(localStorage)"); p.close()
 
+@test
+def ig_ytdlp_fallback_counts(pw):   # IG 不登入抓不到改用 yt-dlp：也算次數；被說太頻繁就整條 IG 暫停
+    p = Page(pw, mock(http=http_reply('<html>nothing</html>'), job="s=>{const o=JSON.parse(s); __calls.push('J'+o.cookies); setTimeout(()=>onDone(JSON.stringify({id:o.id,ok:false,msg:'HTTP Error 429: Too Many Requests'})),50)}"))
+    p.ev("enqueue('https://www.instagram.com/p/ABC123/','best',null,{}); pump();"); p.wait(28000)
+    assert p.ev("__calls.filter(x=>/^J/.test(x))") == ['J'], p.ev("__calls")
+    assert p.ev("LS('igPubBlock') > Date.now()") and p.ev("igPubHits().length") >= 3; p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:

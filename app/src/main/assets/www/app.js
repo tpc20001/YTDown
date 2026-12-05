@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.127';
+const UI_VER = 'YTD_UI_V0.1.128';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.127（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.128（12/6 不登入優先＋保護帳號）', [
+    'IG 改用 yt-dlp 抓（不登入）的那一次也算進 IG 的次數上限；它被說太頻繁時 IG 整個暫停 30 分鐘',
     '平台頁「提早繼續」要按兩次才生效，避免誤按讓被擋的網站太早又去問',
     'IG 被擋後重貼同一個帳號不會解除休息，要換帳號（或等時間到）才會再用登入',
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
@@ -882,6 +883,7 @@ function startJob(j) {
   if (j.site === 'Telegram' && has('tgJob') && tgReady() && !j.noTg) { tgStartJob(j); return; }
   if (j.site === 'TikTok' && S.ttHd && has('fetchJob') && has('http') && !j.noHd && !['audio', 'mp3', 'thumb'].includes(j.q) && !j.section && !j.chapters) { ttStart(j); return; }
   if (j.site === 'Instagram' && has('fetchJob') && has('http') && !j.noAnon) { igStart(j); return; }   // IG：先用不碰帳號的公開資料（照片、多張、影片都可以）
+  if (j.site === 'Instagram') { igPubLast = Date.now(); LS('igPubHits', [...igPubDay(), igPubLast, igPubLast]); }   /* 交給 yt-dlp（不登入）也算進 IG 不登入的次數：它大約會問 2 次 */
   runInit(j, '準備中…');
   const st = siteOf(j.url);
   const spec = { id: j.pid, url: j.url, mode: modeFor(j), args: argsFor(j), sub: S.subdir ? j.site : '', playlist: j.playlist,
@@ -923,6 +925,7 @@ window.onDone = s => {
   const p = typeof s === 'string' ? JSON.parse(s) : s, j = byPid(p.id); if (!j) return;
   if (j.stuck && !p.ok) { p.msg = j.stuck; j.stuck = ''; }
   const requeue = st => requeueJob(j, st);
+  if (!p.ok && !j.stop && j.site === 'Instagram' && !j.igData && /HTTP Error 429|Too Many Requests|Please wait a few/i.test(p.msg || '')) igPubCool();   /* yt-dlp 抓 IG 被說太頻繁：IG 整條停 30 分鐘（這則照常顯示失敗，不再自動重問） */
   if (!p.ok && !j.stop && j.site !== 'Instagram' && RATE_RE.test(p.msg || '') && !j.rl) { j.rl = 1; gateCool(j.site); requeue(gateMsg(j.site)); return; }
   if (!p.ok && !j.stop && p.msg !== '已取消' && !j.ck && LOGIN_RE.test(p.msg || '') && cookieOk(siteOf(j.url).ck) && LOGIN_LAST(j.site)) { j.ck = 1; requeue('不登入抓不到，改用登入再試一次…'); return; }
   if (!p.ok && j.fast && !j.noFast && !j.stop && p.msg !== '已取消' && !/Private|unavailable|removed|No space/i.test(p.msg || '')) { j.noFast = true; requeue('多線下載失敗，等一下改回一般方式…'); return; }
