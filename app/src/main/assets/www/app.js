@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.90';
+const UI_VER = 'YTD_UI_V0.1.91';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.90（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.91（不登入優先＋所有平台都不猛問）', [
+    'TikTok 高畫質來源找不到時，也回去排隊照間隔，不馬上再問；下載清單的等待說明改短（⏳ 約幾秒後開始），順序照網址順序',
     'IG 用登入（小號）時：一天最多 150 次、一小時 30 次；IG 一回「要驗證／疑似自動化／可疑」就立刻停止用登入（不登入的公開貼文照常）',
     '「平台」頁最上面多了「安全狀態」：每個網站這一小時問了幾次／上限、有沒有暫停、暫停到幾點',
     'IG 不登入的備援：讀不到公開資料時，改用 App 裡藏起來的真瀏覽器（不登入）打開同一頁再讀一次，跟一般人用手機看公開貼文一樣；一跳到登入頁就停，不跟過去',
@@ -782,7 +783,7 @@ let twNext = 0;
 async function ttStart(j) {
   runInit(j, '找高畫質來源…'); j.igWait = true;
   drawCard(j); saveQ();
-  const back = () => { j.igWait = false; j.noHd = true; j.hdSrc = false; startJob(j); };   // 沒有更好的：照原本方式（yt-dlp）
+  const back = () => { j.igWait = false; j.noHd = true; j.hdSrc = false; j.state = 'wait'; j.stage = '等一下改用一般方式…'; drawCard(j); saveQ(); pump(); };   // 沒有更好的：回去排隊（照 TikTok 的間隔）再照原本方式
   try {
     const wait = twNext - Date.now(); twNext = Math.max(Date.now(), twNext) + 1300; if (wait > 0) await sleep(wait);   // 這個服務一秒只能問一次
     const r = await httpReq({ url: 'https://www.tikwm.com/api/?hd=1&url=' + encodeURIComponent(j.url) });
@@ -1048,24 +1049,28 @@ function slideTo(n, dir, fromAuto) {
     else { clearTimeout(auto.t); auto.t = setTimeout(() => { if (auto.on) slideTo(stg.idx + 1, 1, true); }, 950 + 3200); }
   }
 }
+function waitShort(j) {   // 清單裡一行放得下的等待說明
+  if (j.site !== 'Instagram') { const m = gateMsg(j.site); if (m) return '⏸ ' + m.replace(j.site + ' ', ''); const g = Math.round((gateAt(j.site) - Date.now()) / 1000); if (g > 3) return `⏳ 約 ${g >= 60 ? Math.ceil(g / 60) + ' 分' : g + ' 秒'}後開始`; }
+  return stText(j);
+}
 function drawQueue() {
   const box = $('#qList'); if (!box) return;
   const B = batchNow();
-  const L = B ? [...B].sort((a, b) => (a.t || 0) - (b.t || 0)) : [];      // 照丟進來的順序
+  const L = B ? [...B].map((s, i) => [s, i]).sort((x, y) => ((x[0].t || 0) - (y[0].t || 0)) || (y[1] - x[1])).map(x => x[0]) : [];      // 照丟進來的順序（同一刻丟進來的照網址順序）
   box.hidden = !L.length;
   if (!L.length) { box.innerHTML = ''; box.dataset.key = ''; return; }
   const key = L.map(s => s.id + s.state + (s.title || '') + (s.thumb ? 1 : 0)).join('|');
   const runN = L.filter(s => s.state === 'run').length, waitN = L.filter(s => s.state === 'wait').length, doneN = L.filter(bDone).length;
   if (box.dataset.key !== key) {
     box.dataset.key = key;
-    box.innerHTML = `<div class="ql-h">下載清單 <span class="mut small">${[runN ? runN + ' 個下載中' : '', waitN ? waitN + ' 個排隊' : '', doneN ? doneN + ' 個完成' : ''].filter(Boolean).join(' · ')}</span></div>`
+    box.innerHTML = `<div class="ql-h">下載清單 <span class="mut small">${[runN ? runN + ' 個下載中' : '', waitN ? waitN + ' 個排隊' : '', doneN ? doneN + ' 個完成' : ''].filter(Boolean).join(' · ')}</span>${waitN ? '<div class="mut small" style="font-weight:400;flex-basis:100%;margin-top:2px">同一個網站會隔幾秒才抓下一個，避免被擋</div>' : ''}</div>`
       + L.map((s, i) => `<div class="ql ${s.state}" data-id="${s.id}"><span class="ql-i">${i + 1}</span>${thumbImg(s.thumb, 'ql-t')}<div class="ql-b"><div class="ql-n">${esc(s.title || s.url)}</div><div class="ql-m"><span class="badge">${esc(s.ab)}</span><span class="ql-s"></span></div><div class="bar"><i></i></div></div>${bDone(s) ? '' : '<button class="btn sm ghost" data-a="cancel" type="button">取消</button>'}</div>`).join('');
   }
   L.forEach(s => {
     const r = box.querySelector(`[data-id="${s.id}"]`); if (!r) return;
     r.querySelector('.bar i').style.width = (s.state === 'run' ? Math.max(2, s.pct) : bDone(s) ? 100 : 0) + '%';
     r.querySelector('.ql-s').textContent = s.state === 'run' ? [s.pct ? Math.round(s.pct) + '%' : '連線中', s.speed].filter(Boolean).join(' · ')
-      : s.state === 'wait' ? (s.j ? stText(s.j) : '排隊中') : { ok: '✓ 完成', bad: '失敗', cancel: '已取消' }[s.state];
+      : s.state === 'wait' ? (s.j ? waitShort(s.j) : '排隊中') : { ok: '✓ 完成', bad: '失敗', cancel: '已取消' }[s.state];
   });
 }
 function stageStep(d) { autoStop(); slideTo(stg.idx + d, d, false); }
