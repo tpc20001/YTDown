@@ -345,6 +345,39 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** 用藏起來的真瀏覽器（WebView）打開一頁，等它跑完再把整頁 HTML 交回 → onWebGet {id,ok,html,msg}
+         *  給 IG 不登入用：跟一般人用手機瀏覽器看公開貼文一樣。WebView 裡有 IG 登入（sessionid）就不做，絕不混用帳號 */
+        @JavascriptInterface fun webGet(id: String, url: String, waitMs: Int) {
+            runOnUiThread {
+                val cm = android.webkit.CookieManager.getInstance()
+                if (Uri.parse(url).host?.endsWith("instagram.com") == true && (cm.getCookie("https://www.instagram.com") ?: "").contains("sessionid=")) {
+                    js("onWebGet", jo("id" to id, "ok" to false, "html" to "", "msg" to "HAS_LOGIN")); return@runOnUiThread
+                }
+                val w = WebView(this@MainActivity)
+                var done = false
+                fun finish(html: String?, msg: String = "") {
+                    if (done) return; done = true
+                    js("onWebGet", jo("id" to id, "ok" to (html != null), "html" to (html ?: "").take(3_000_000), "msg" to msg))
+                    try { w.stopLoading(); w.destroy() } catch (_: Exception) {}
+                }
+                w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true
+                w.settings.blockNetworkImage = true             // 不載圖片，省流量也少一些請求
+                w.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                        val path = r.url.path ?: ""
+                        if (path.contains("/accounts/login") || path.contains("/challenge")) { finish(null, "LOGIN_WALL"); return true }   // 要登入了：停，不跟過去
+                        return false
+                    }
+                    override fun onPageFinished(v: WebView, u: String) {
+                        v.postDelayed({ if (!done) v.evaluateJavascript("document.documentElement.outerHTML") { r ->
+                            finish(try { org.json.JSONArray("[$r]").getString(0) } catch (_: Exception) { null }, "PARSE") } }, waitMs.toLong().coerceIn(500, 8000))
+                    }
+                }
+                w.postDelayed({ finish(null, "TIMEOUT") }, 25_000)
+                w.loadUrl(url)
+            }
+        }
+
         /** 萬用網路請求：spec={url,method,headers:{},body,cookies:"登入資料名稱"} → onHttp {id,ok,status,body} */
         @JavascriptInterface fun http(id: String, spec: String) {
             ui.launch(Dispatchers.IO) {

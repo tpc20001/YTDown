@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.87';
+const UI_VER = 'YTD_UI_V0.1.88';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_UI_V0.1.87（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.88（不登入優先＋所有平台都不猛問）', [
+    'IG 不登入的備援：讀不到公開資料時，改用 App 裡藏起來的真瀏覽器（不登入）打開同一頁再讀一次，跟一般人用手機看公開貼文一樣；一跳到登入頁就停，不跟過去',
     'IG 改成跟 Repost 類 App 一樣：先用 IG 公開的嵌入頁抓，完全不帶你的登入。公開貼文的照片、多張、影片都可以；限時動態、看整個帳號才要登入（建議小號）',
     '所有平台都先不登入：TikTok、YouTube、FB、X、抖音、小紅書、微博第一次一律不帶登入，真的抓不到（私人、年齡限制）才用登入再試一次。Bilibili 不登入畫質會變差，照舊帶',
     '所有平台都有「禮貌閘門」：同一個網站每次之間隔幾秒（TikTok 8 秒、YouTube 4 秒…）、一小時有上限；網站一說太頻繁就整個網站暫停 15～60 分鐘，時間到自己繼續',
@@ -219,6 +220,17 @@ function igParseV1(m) {          // 公開資料的格式（GraphImage／GraphVi
   return { user, uid: String((m.owner && m.owner.id) || ''), cap: c, code, items, nv, np, t: (m.taken_at_timestamp || 0) * 1000, thumb: m.display_url || '', small: m.display_url || '',
     title: c ? c.slice(0, 80) : `${user} 的貼文`, sum: [np ? np + ' 張照片' : '', nv ? nv + ' 部影片' : ''].filter(Boolean).join('、'), anon: true };
 }
+function igEmbedParse(h, code) {   // 嵌入頁 → 跟其他地方一樣的格式；看不懂回 null
+  const cj = h.match(/"contextJSON":"((?:\\.|[^"\\])*)"/);
+  if (cj) { try { const ctx = JSON.parse(JSON.parse('"' + cj[1] + '"')); const m = (ctx.gql_data || ctx.context || {}).shortcode_media || (ctx.gql_data && ctx.gql_data.xdt_shortcode_media); if (m) return igParseV1(m); } catch (e) {} }
+  const vid = h.match(/<video[^>]+src="(https:[^"]+)"/), im = h.match(/class="EmbeddedMediaImage"[^>]*src="([^"]+)"/) || h.match(/<img[^>]+class="EmbeddedMediaImage"[^>]+src="([^"]+)"/);
+  const un = (h.match(/class="UsernameText"[^>]*>([^<]+)</) || [])[1] || '';
+  const one = (url, v) => ({ user: un, uid: '', cap: '', code, items: [{ url, video: v, name: `${un || 'ig'} ${code} 01.${v ? 'mp4' : 'jpg'}` }], nv: v ? 1 : 0, np: v ? 0 : 1, t: 0, thumb: im ? im[1].replace(/&amp;/g, '&') : '', small: '', title: un ? `${un} 的貼文` : 'IG 貼文', sum: v ? '1 部影片' : '1 張照片', anon: true });
+  if (vid) return one(vid[1].replace(/&amp;/g, '&'), true);
+  if (im && !/"is_video":true|video_url|GraphVideo/.test(h)) return one(im[1].replace(/&amp;/g, '&'), false);
+  return null;
+}
+window.onWebGet = s => { const r = JSON.parse(s); settle(r.id, r); };
 const igPubMemo = {};
 // 不用帳號的也要有禮貌：每次隔 6～12 秒、一小時最多 60 次；IG 一擋（429／要求登入）→ 這條暫停 30 分鐘
 const igPubHits = () => (LS('igPubHits') || []).filter(t => Date.now() - t < 3600e3);
@@ -234,14 +246,15 @@ async function igPub(u) {
   const m0 = igPubMemo[k.code]; if (m0 && Date.now() - m0.t < 1800e3) return m0.d;
   let d = null;
   await igPubGate();
-  if (!d) {
-    const r = await httpReq({ url: `https://www.instagram.com/p/${k.code}/embed/captioned/`, cookies: '', headers: { Referer: 'https://www.instagram.com/' } });
-    const h = r.body || '';
-    if (r.status === 429 || /^REDIRECT/.test(h) || (r.status >= 300 && r.status < 400)) { igPubCool(); throw new Error('IG_COOL'); }   // IG 開始擋這台手機的網路：先停
-    const cj = h.match(/"contextJSON":"((?:\\.|[^"\\])*)"/);
-    if (cj) { try { const ctx = JSON.parse(JSON.parse('"' + cj[1] + '"')); const m = (ctx.gql_data || ctx.context || {}).shortcode_media || (ctx.gql_data && ctx.gql_data.xdt_shortcode_media); if (m) d = igParseV1(m); } catch (e) {} }
-    if (!d) { const im = h.match(/class="EmbeddedMediaImage"[^>]*src="([^"]+)"/) || h.match(/<img[^>]+class="EmbeddedMediaImage"[^>]+src="([^"]+)"/);
-      if (im && !/"is_video":true|video_url/.test(h)) { const url = im[1].replace(/&amp;/g, '&'); d = { user: '', uid: '', cap: '', code: k.code, items: [{ url, video: false, name: `ig ${k.code} 01.jpg` }], nv: 0, np: 1, t: 0, thumb: url, small: url, title: 'IG 貼文', sum: '1 張照片', anon: true }; } }
+  const emb = `https://www.instagram.com/p/${k.code}/embed/captioned/`;
+  const r = await httpReq({ url: emb, cookies: '', headers: { Referer: 'https://www.instagram.com/' } });
+  if (r.status === 429 || /^REDIRECT/.test(r.body || '') || (r.status >= 300 && r.status < 400)) { igPubCool(); throw new Error('IG_COOL'); }   // IG 開始擋這台手機的網路：先停
+  d = igEmbedParse(r.body || '', k.code);
+  if (!d && has('webGet')) {        // 備援：用藏起來的真瀏覽器（不登入）打開同一頁，讓頁面自己跑完再讀
+    await igPubGate();
+    const w = await new Promise(res => N.webGet(req('w', res), emb, 2500));
+    if (w.msg === 'LOGIN_WALL') { igPubCool(); throw new Error('IG_COOL'); }
+    if (w.ok) d = igEmbedParse(w.html || '', k.code);
   }
   if (!d) throw new Error('IG_NONE');
   igPubMemo[k.code] = { t: Date.now(), d }; return d;
