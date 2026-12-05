@@ -372,3 +372,4 @@ body[data-p="dl"] main{max-width:1280px}
 .ckf{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:13px}
 .ckf small{color:var(--mut)}
 .ql-h{flex-wrap:wrap}
+.badge.lg{border-color:#f5a524;color:#f5a524}

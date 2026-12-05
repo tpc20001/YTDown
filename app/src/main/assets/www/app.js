@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.91';
+const UI_VER = 'YTD_UI_V0.1.92';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.91（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.92（不登入優先＋所有平台都不猛問）', [
+    '紀錄裡有用到登入的那幾則，會多一個橘色「用登入」標籤，一眼看得出哪些沒碰帳號',
+    'YouTube 說「懷疑是機器人」時，整個 YouTube 暫停一段時間自己繼續，訊息也改成不要急著登入',
     'TikTok 高畫質來源找不到時，也回去排隊照間隔，不馬上再問；下載清單的等待說明改短（⏳ 約幾秒後開始），順序照網址順序',
     'IG 用登入（小號）時：一天最多 150 次、一小時 30 次；IG 一回「要驗證／疑似自動化／可疑」就立刻停止用登入（不登入的公開貼文照常）',
     '「平台」頁最上面多了「安全狀態」：每個網站這一小時問了幾次／上限、有沒有暫停、暫停到幾點',
@@ -330,7 +332,8 @@ function friendly(m, site) {
   const errs = parts.filter(s => s.startsWith('ERROR:'));
   const last = (errs.length ? errs[errs.length - 1] : parts[parts.length - 1] || m).replace(/^ERROR:\s*/, '');
   const R = [
-    [/Sign in to confirm (your age|you.?re not a bot)/i, 'YouTube 要求登入驗證。到「平台」匯入 YouTube 的 cookies.txt，或過一陣子再試。'],
+    [/confirm you.?re not a bot/i, 'YouTube 懷疑是機器人。App 已經把 YouTube 暫停一段時間，時間到會自己繼續；不要急著匯入登入，過一陣子通常就好了。'],
+    [/Sign in to confirm your age/i, 'YouTube 年齡限制的影片要登入才能看。需要的話到「平台」匯入 YouTube 的 cookies.txt（建議小號）。'],
     [/Private video|This video is private/i, '這是私人影片，沒辦法下載。'],
     [/members-only|Join this channel|premium|大会员|會員/i, '這是會員限定內容，要用有會員的帳號登入。'],
     [/not available in your country|geo.?restrict|not made this video available|地区/i, '這部影片有地區限制。可以在設定填代理伺服器試試。'],
@@ -685,7 +688,7 @@ window.onShortcut = k => {
 // =====================================================================
 const Q = [];
 let seq = 0;
-const KEEP = ['id', 'pid', 'url', 'q', 'site', 'ab', 'title', 'thumb', 'playlist', 'subs', 'embed', 'sponsor', 'chapters', 'section', 'k', 'state', 'pct', 'files', 'msg', 't', 'took', 'res', 'uploader', 'bulk', 'uid', 'hdSrc', 'doneAt', 'grp', 'grpN', 'badSaved', 'revive', 'ck', 'rl', 'noAnon'];
+const KEEP = ['id', 'pid', 'url', 'q', 'site', 'ab', 'title', 'thumb', 'playlist', 'subs', 'embed', 'sponsor', 'chapters', 'section', 'k', 'state', 'pct', 'files', 'msg', 't', 'took', 'res', 'uploader', 'bulk', 'uid', 'hdSrc', 'doneAt', 'grp', 'grpN', 'badSaved', 'revive', 'ck', 'rl', 'noAnon', 'lg'];
 function saveQ() { LS('queue', Q.slice(0, 60).map(j => { const o = {}; KEEP.forEach(k => o[k] = j[k]); return o; })); }
 function enqueue(url, q, inf, x) {
   x = x || {};
@@ -766,6 +769,7 @@ async function igStart(j) {
     const d = j.igData || await igPub(j.url).catch(e => { if (igAccOk() && !/IG_URL|IG_COOL/.test(String(e.message))) return igFetch(j.url); throw e; });   // 先不用帳號；不行而且有貼登入才用帳號
     if (!j.igWait) return;                       // 等的時候被取消了
     j.igWait = false; j.stage = '';
+    j.lg = !d.anon;   // 這則有沒有用到 IG 登入（紀錄裡會標出來）
     if (!j.title) j.title = d.title; if (!j.thumb) j.thumb = d.thumb; j.uploader = d.user || j.uploader; j.uid = d.uid || j.uid || ''; j.res = 0;
     const el = document.getElementById(j.id); if (el) el.dataset.st = '';
     drawCard(j);
@@ -1311,6 +1315,7 @@ function saveHist(j) {
     if (h) {
       h.t = Date.now(); h.us = [...new Set([...hUrls(h), j.url])];
       h.files = [...(h.files || []), ...(j.files || [])].slice(0, 800);
+      if (j.ck || j.lg) h.lg = true;
       if (ok) { h.nOk = (h.nOk || 0) + 1; if (j.badSaved) h.nBad = Math.max(0, (h.nBad || 0) - 1); } else if (j.badSaved) return; else { h.nBad = (h.nBad || 0) + 1; h.msg = ((h.msg ? h.msg + '\n' : '') + (j.title || j.url) + '：' + (j.msg || '失敗')).slice(-3000); }
       h.ok = (h.nOk || 0) > 0;
       if (!h.title0 && j.title) h.title0 = j.title;
@@ -1321,12 +1326,12 @@ function saveHist(j) {
       H.splice(H.indexOf(h), 1); H.unshift(h);
       LS('hist', H.slice(0, 1500)); return;
     }
-    const g = { t: Date.now(), u: j.url, us: [j.url], grp: j.grp, grpN: j.grpN || 1, title0: j.title, thumb: j.thumb, site: j.site, ab: j.ab, q: j.q, res: 0, uploader: j.uploader || '', uid: j.uid || '',
+    const g = { t: Date.now(), u: j.url, us: [j.url], grp: j.grp, grpN: j.grpN || 1, title0: j.title, thumb: j.thumb, site: j.site, ab: j.ab, q: j.q, res: 0, uploader: j.uploader || '', uid: j.uid || '', lg: !!(j.ck || j.lg),
       ok, nOk: ok ? 1 : 0, nBad: ok ? 0 : 1, msg: ok ? '' : (j.title || j.url) + '：' + (j.msg || '失敗'), files: (j.files || []).slice(0, 800) };
     g.title = grpTitle(g); H.unshift(g); LS('hist', H.slice(0, 1500)); return;
   }
   const old = H.findIndex(x => !x.grp && !x.ok && x.u === j.url); if (old >= 0) H.splice(old, 1);   // 重試：舊的失敗紀錄換掉，不留兩筆
-  H.unshift({ t: Date.now(), u: j.url, title: j.title, thumb: j.thumb, site: j.site, ab: j.ab, q: j.q, res: j.res || 0, uploader: j.uploader || '', uid: j.uid || '', ok, msg: j.msg, files: (j.files || []).slice(0, 20) });
+  H.unshift({ t: Date.now(), u: j.url, title: j.title, thumb: j.thumb, site: j.site, ab: j.ab, q: j.q, res: j.res || 0, uploader: j.uploader || '', uid: j.uid || '', lg: !!(j.ck || j.lg), ok, msg: j.msg, files: (j.files || []).slice(0, 20) });
   LS('hist', H.slice(0, 1500));
 }
 function drawHist() {
@@ -1352,7 +1357,7 @@ function drawHist() {
     const strip = multi ? `<div class="strip">${M.slice(0, 40).map((x, n) => `<button class="tile" type="button" data-a="openAt" data-n="${n}" aria-label="第 ${n + 1} 個"${isW(W, x) ? ' data-w="1"' : ''}>${mimeOf(x).startsWith('image/') ? `<img src="${esc(x.uri)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : mimeOf(x).startsWith('video/') ? `<video class="vthumb" data-src="${esc(x.uri)}#t=0.5" preload="none" muted playsinline></video><span class="tile-k">影片</span>` : '<span class="tile-k">聲音</span>'}</button>`).join('')}${M.length > 40 ? `<span class="mut small">還有 ${M.length - 40} 個</span>` : ''}</div>` : '';
     return `<div class="card ${h.ok ? 'ok' : 'bad'}${h.gone ? ' gone' : ''}${multi ? ' multi' : ''}" data-i="${h.i}">${multi ? '' : `<button class="tbtn" type="button" data-a="open" aria-label="播放">${histThumb(h)}${seenTag}</button>`}<div class="cb">
       <div class="ct">${multi ? seenTag : ''}${esc(h.title || h.u)}</div>
-      <div class="cm"><span class="badge">${esc(h.ab || '網址')}</span>${h.uploader ? `<button class="link who" type="button" data-a="who">${esc((h.site === 'Instagram' ? '@' : '') + h.uploader)}</button>` : ''}<span>${fmtTime(h.t)}</span><span>${esc(qShow(h.q || 'best', h.res))}</span>${total ? `<span>${fmtSize(total)}</span>` : ''}${h.grp ? `<span>${hUrls(h).length} 個網址</span>` : ''}${(h.files || []).length > 1 ? `<span>${h.files.length} 個檔</span>` : ''}${h.grp && h.nBad ? `<span class="bad-t">${h.nBad} 個失敗</span>` : ''}</div>
+      <div class="cm"><span class="badge">${esc(h.ab || '網址')}</span>${h.lg ? '<span class="badge lg" title="這則有用到登入">用登入</span>' : ''}${h.uploader ? `<button class="link who" type="button" data-a="who">${esc((h.site === 'Instagram' ? '@' : '') + h.uploader)}</button>` : ''}<span>${fmtTime(h.t)}</span><span>${esc(qShow(h.q || 'best', h.res))}</span>${total ? `<span>${fmtSize(total)}</span>` : ''}${h.grp ? `<span>${hUrls(h).length} 個網址</span>` : ''}${(h.files || []).length > 1 ? `<span>${h.files.length} 個檔</span>` : ''}${h.grp && h.nBad ? `<span class="bad-t">${h.nBad} 個失敗</span>` : ''}</div>
       ${strip}
       ${h.gone ? '<div class="st mut">檔案已刪除</div>' : h.ok && !(h.grp && h.nBad) ? '' : `<div class="st">${esc(h.msg || '失敗')}</div>`}
       ${hAsk === h.i ? `<div class="ask"><span>刪掉手機裡的檔案？刪了就找不回來。</span><button class="btn sm danger" data-a="delYes" type="button">刪掉</button><button class="btn sm ghost" data-a="delNo" type="button">取消</button></div>` : ''}
