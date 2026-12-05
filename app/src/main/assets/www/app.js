@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.115';
+const UI_VER = 'YTD_UI_V0.1.116';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,12 +36,12 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.115（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.116（12/6 不登入優先＋保護帳號）', [
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則。限時動態、更多貼文才要小號',
     '不連續猛問：每個網站兩次之間都隔幾秒、一小時有上限；網站一說太頻繁就整個網站暫停，時間到自己繼續。重試、預覽、搜尋、播放清單每一支都照這個間隔',
-    'IG 用登入（小號）更嚴：一小時 30 次、一天 150 次；IG 一說太頻繁或起疑（要驗證、疑似自動化）就停止用登入，太頻繁時連不登入的也一起停',
+    'IG 不登入也有上限：一小時 60 次、一天 300 次。IG 用登入（小號）更嚴：一小時 30 次、一天 150 次；IG 一說太頻繁或起疑（要驗證、疑似自動化）就停止用登入，太頻繁時連不登入的也一起停',
     '帳號、頻道、播放清單網址不自動下載（一次會抓很多支），放進網址框讓你自己按',
     '看得到狀態：「平台」頁最上面有「安全狀態」，有網站暫停時「平台」分頁亮橘點；下載清單顯示「⏳ 約幾秒後開始」；要登入的失敗有「設定登入」鈕；設定頁有「保護你的帳號」說明',
     '晚上更舒服：失敗改成暗紅細條；播放器小工具列移到左下角、變小',
@@ -244,13 +244,14 @@ function igEmbedParse(h, code) {   // 嵌入頁 → 跟其他地方一樣的格�
 window.onWebGet = s => { const r = JSON.parse(s); settle(r.id, r); };
 const igPubMemo = {};
 // 不用帳號的也要有禮貌：每次隔 6～12 秒、一小時最多 60 次；IG 一擋（429／要求登入）→ 這條暫停 30 分鐘
-const igPubHits = () => (LS('igPubHits') || []).filter(t => Date.now() - t < 3600e3);
+const igPubDay = () => (LS('igPubHits') || []).filter(t => Date.now() - t < 86400e3);   // 不登入：一天最多 300 次
+const igPubHits = () => igPubDay().filter(t => Date.now() - t < 3600e3);
 let igPubLast = 0;
 function igPubCool() { LS('igPubBlock', Date.now() + 30 * 60e3); toast('IG 暫時擋這台手機的網路：IG 先暫停 30 分鐘，會自己繼續（跟帳號無關）', 6000); }
-const igPubReadyAt = () => { const h = igPubHits(); return Math.max(LS('igPubBlock') || 0, h.length >= 60 ? h[0] + 3600e3 : 0, igPubLast + 6e3); };
+const igPubReadyAt = () => { const h = igPubHits(), d = igPubDay(); return Math.max(LS('igPubBlock') || 0, h.length >= 60 ? h[0] + 3600e3 : 0, d.length >= 300 ? d[0] + 86400e3 : 0, igPubLast + 6e3); };
 async function igPubGate() {
   const w = igPubReadyAt() - Date.now(); if (w > 5 * 60e3) throw new Error('IG_COOL'); if (w > 0) await sleep(w + Math.random() * 6e3);
-  igPubLast = Date.now(); LS('igPubHits', [...igPubHits(), igPubLast]);
+  igPubLast = Date.now(); LS('igPubHits', [...igPubDay(), igPubLast]);
 }
 async function igPub(u) {
   if (/instagram\.com\/share\//.test(u)) {        // IG App「分享」有時給 /share/… 短網址：先問一次它轉去哪（不帶登入、不跟過去）
@@ -1438,7 +1439,7 @@ function drawSafe() {   // 每個網站：這一小時問了幾次／上限、�
   const el = $('#safeList'); if (!el) return;
   const rows = [];
   const row = (k, n, cap, blk, key) => rows.push(`<div class="item"><span>${esc(k)}<small>${blk > Date.now() ? `<b style="color:var(--warn,#f5a524)">暫停中，${fmtTime(blk)} 後自動繼續</b>` : `這一小時問了 ${n}／${cap} 次`}</small></span>${blk > Date.now() ? `<button class="btn sm ghost" data-unblock="${esc(key)}" type="button">提早繼續</button>` : ''}</div>`);
-  const ph = igPubHits().length, pb = LS('igPubBlock') || 0; if (ph || pb > Date.now()) row('Instagram（不登入）', ph, 60, pb, 'igpub');
+  const ph = igPubHits().length, pb = LS('igPubBlock') || 0; if (ph || pb > Date.now()) row(`Instagram（不登入，今天 ${igPubDay().length}／300）`, ph, 60, pb, 'igpub');
   if (igOn()) { const ah = igHits().length, ab = igBlockAt(); row(`Instagram（用登入，今天 ${igHitsDay().length}／${IG_DAY}）`, ah, IG_HOUR, ab, 'igacc'); }
   Object.keys(Object.assign({}, gGet('gHits'), gGet('gBlock'))).forEach(k => { const n = gHits(k).length, b = gGet('gBlock')[k] || 0; if (n || b > Date.now()) row(k, n, gcfg(k)[1], b, k); });
   el.innerHTML = rows.join('') || '<p class="mut small" style="padding:4px 14px 12px">最近一小時都很安靜，沒有網站被問太多次。</p>';
