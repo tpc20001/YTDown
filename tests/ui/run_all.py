@@ -111,6 +111,12 @@ def tiktok_hd_fallback(pw):   # TikTok 高畫質來源找不到：隔開再改�
     h = p.ev("__h"); j = p.ev("__calls.filter(x=>typeof x==='number')")
     assert len(h) == 1 and len(j) == 1 and j[0] - h[0][0] >= 8000, (h, j); p.close()
 
+@test
+def keep_alive_while_waiting(pw):   # 排隊等間隔時告訴外殼保持背景服務，全部完成後歸零
+    p = Page(pw, mock(setWaiting="n=>__calls.push('W'+n)", job="s=>{const o=JSON.parse(s); setTimeout(()=>onDone(JSON.stringify({id:o.id,ok:true,files:[{name:'a.mp4',uri:'x',mime:'video/mp4'}]})),100)}"))
+    p.ev("S.ttHd=false; ['1','2'].forEach(i=>enqueue('https://www.tiktok.com/@a/video/'+i,'best',null,{})); pump();"); p.wait(15000)
+    w = p.ev("__calls.filter(x=>/^W/.test(x))"); assert 'W1' in w and w[-1] == 'W0', w; p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:
