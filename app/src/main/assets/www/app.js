@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.116';
+const UI_VER = 'YTD_UI_V0.1.117';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.116（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.117（12/6 不登入優先＋保護帳號）', [
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則。限時動態、更多貼文才要小號',
@@ -1669,7 +1669,7 @@ function igStat() {
 function openIg(user, uid) {
   user = String(user || '').replace(/^@/, '').trim(); if (!user) return;
   Object.assign(IGP, { user, uid: uid || '', posts: [], sel: new Set(), next: '', more: true, loading: false, total: 0, priv: false });
-  $('#igGrid').innerHTML = ''; $('#igName').textContent = '@' + user; $('#igMsg').textContent = ''; $('#igMore').hidden = true;
+  $('#igGrid').innerHTML = ''; $('#igName').textContent = '@' + user + (igAccOk() ? '（用登入）' : '（不登入）'); $('#igMsg').textContent = ''; $('#igMore').hidden = true;
   $('#igPane').hidden = false; $('#igPane').scrollTop = 0; document.body.classList.add('locked'); igStat();
   igMore();
 }
