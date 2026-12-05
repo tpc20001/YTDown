@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.102';
+const UI_VER = 'YTD_UI_V0.1.103';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.102（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.103（不登入優先＋所有平台都不猛問）', [
+    '下載整個播放清單時，每支之間隨機停 5～12 秒，不會一口氣連抓幾十支',
     'IG 排隊的等待時間算得更準（同時看不登入和用登入兩條的間隔），畫面顯示的秒數也跟著對',
     'IG 不登入兩種方式都抓不到時，隔 8～14 秒才換最後一種，不會連著問',
     '版本號比較改成一段一段比（0.1.99 → 0.1.100 不會被當成舊版）',
@@ -775,6 +776,7 @@ function argsFor(j) {
   if (j.sponsor) a.push(['--sponsorblock-remove', 'sponsor,selfpromo,interaction']);
   if (j.chapters) a.push(['--split-chapters'], ['-o', 'chapter:%(title).60B - %(section_number)02d %(section_title).60B.%(ext)s']);
   if (j.section) a.push(['--download-sections', j.section], ['--force-keyframes-at-cuts']);
+  if (j.playlist) a.push(['--sleep-interval', '5'], ['--max-sleep-interval', '12']);   // 整個清單：每支之間隨機停 5～12 秒（跟一般人一支一支看差不多）
   return a.concat(globalArgs());
 }
 function globalArgs() {
