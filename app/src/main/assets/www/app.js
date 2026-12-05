@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.126';
+const UI_VER = 'YTD_UI_V0.1.127';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.126（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.127（12/6 不登入優先＋保護帳號）', [
+    '平台頁「提早繼續」要按兩次才生效，避免誤按讓被擋的網站太早又去問',
+    'IG 被擋後重貼同一個帳號不會解除休息，要換帳號（或等時間到）才會再用登入',
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則（有小號也是先用不登入載入第一頁，按「繼續載入」才用小號）。限時動態、更多貼文才要小號',
@@ -1506,9 +1508,16 @@ function saveCode(s, text) {
   else if (n && text) pairs = [[n, text]];
   if (!pairs.length) { toast('看不懂貼上的內容'); return false; }
   const exp = Math.floor(Date.now() / 1000) + 365 * 86400;
-  if (s.ck === 'instagram') { igOn.t = 0; LS('igBlock', 0); setTimeout(pump, 30e3); setTimeout(() => toast('已存好。App 還是先不登入，抓不到才用這個帳號；一小時最多 30 次、一天 150 次', 5000), 1200); }   // 重貼 IG 登入：解除暫停（30 秒後才開始）
-  return !!call('saveCookies', s.ck, '# Netscape HTTP Cookie File\n' + pairs.map(([k, v]) => `${d}\tTRUE\t/\tTRUE\t${exp}\t${k}\t${v}`).join('\n') + '\n');
+  const ok = !!call('saveCookies', s.ck, '# Netscape HTTP Cookie File\n' + pairs.map(([k, v]) => `${d}\tTRUE\t/\tTRUE\t${exp}\t${k}\t${v}`).join('\n') + '\n');
+  if (ok && s.ck === 'instagram') {   // 換了帳號（sessionid 不同）才解除暫停；貼回同一個被擋的帳號，照樣等到時間到
+    igOn.t = 0; const sid = (pairs.find(p => p[0] === 'sessionid') || [])[1] || '', h = sid ? strHash(sid) : '', same = h && h === LS('igSidH');
+    LS('igSidH', h);
+    if (!same || igBlockAt() <= Date.now()) { LS('igBlock', 0); setTimeout(pump, 30e3); setTimeout(() => toast('已存好。App 還是先不登入，抓不到才用這個帳號；一小時最多 30 次、一天 150 次', 5000), 1200); }
+    else setTimeout(() => toast(`是同一個帳號，先讓它休息到 ${fmtTime(igBlockAt())}，期間只用不登入的方式抓`, 6000), 1200);
+  }
+  return ok;
 }
+function strHash(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); }   /* 只記一個短指紋，用來判斷是不是同一個帳號；不存原文 */
 $('#bCkImport').onclick = () => { call('pickFile', 'text/*', 'cookie:' + $('#ckSite').value); };
 $('#bCkAll').onclick = () => $('#ckAllAsk').hidden = false;
 $('#bCkAllNo').onclick = () => $('#ckAllAsk').hidden = true;

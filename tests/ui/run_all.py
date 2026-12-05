@@ -139,6 +139,15 @@ def ig_profile_burner_anon_first(pw):   # 有小號：帳號頁第一頁還是�
     p.ev("igMore()"); p.wait(25000)
     h = p.ev("__h"); assert len(h) >= 2 and all(x[1] == 'instagram' for x in h[1:]) and p.ev("IGP.posts.length") == 24, (h, p.ev("IGP.posts.length")); p.close()
 
+@test
+def ig_repaste_same_keeps_block(pw):   # IG 小號被擋：重貼同一個帳號不解除；換帳號才解除
+    p = Page(pw, mock(saveCookies="()=>true"))
+    s = "SITES.find(x=>x.ck==='instagram')"
+    p.ev(f"saveCode({s}, 'sessionid=AAA; ds_user_id=1; csrftoken=c'); LS('igBlock', Date.now()+3600e3);")
+    p.ev(f"saveCode({s}, 'sessionid=AAA; ds_user_id=1; csrftoken=c')"); assert p.ev("LS('igBlock') > Date.now()")
+    p.ev(f"saveCode({s}, 'sessionid=BBB; ds_user_id=2; csrftoken=c')"); assert p.ev("LS('igBlock')") == 0
+    assert 'AAA' not in p.ev("JSON.stringify(localStorage)"); p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:
