@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.94';
+const UI_VER = 'YTD_UI_V0.1.95';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.94（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.95（不登入優先＋所有平台都不猛問）', [
+    '「平台」頁每個網站的說明改成先寫「不用登入能抓什麼」，要登入的情況才另外說（建議小號）',
     '播放器的小工具列（逐格、A-B、重複、填滿）移到左下角、變小，左手拇指好按，也不擋畫面中間',
     '設定頁多一段「保護你的帳號」說明；抓不到時的訊息改成「這則不登入抓不到，真的要再用小號」',
     '紀錄裡有用到登入的那幾則，會多一個橘色「用登入」標籤，一眼看得出哪些沒碰帳號',
@@ -85,15 +86,15 @@ const CHANGELOG = [
 // ---------- 平台（只用簡稱標籤，不用各家商標）
 // ck：登入資料的名字；login：登入頁；dom：要存哪些網域的登入資料
 const SITES = [
-  { k: 'YouTube', ab: 'YT', re: /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/, home: 'https://m.youtube.com', lv: 'g', note: '影片、Shorts、播放清單、音樂。年齡限制的要登入；Google 可能不讓 App 內登入，就用電腦匯出 cookies.txt。', ck: 'youtube', login: 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fm.youtube.com', dom: 'youtube.com,www.youtube.com,m.youtube.com,google.com,accounts.google.com', search: 'ytsearch' },
-  { k: 'TikTok', ab: 'TT', re: /(^|\.)tiktok\.com$/, home: 'https://www.tiktok.com', lv: 'g', note: '一般影片可以，私人帳號不行。', ck: 'tiktok', login: 'https://www.tiktok.com/login', dom: 'tiktok.com,www.tiktok.com,m.tiktok.com' },
+  { k: 'YouTube', ab: 'YT', re: /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/, home: 'https://m.youtube.com', lv: 'g', note: '不用登入：影片、Shorts、播放清單、音樂。年齡限制的才要登入（用電腦匯出 cookies.txt，建議小號）。', ck: 'youtube', login: 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fm.youtube.com', dom: 'youtube.com,www.youtube.com,m.youtube.com,google.com,accounts.google.com', search: 'ytsearch' },
+  { k: 'TikTok', ab: 'TT', re: /(^|\.)tiktok\.com$/, home: 'https://www.tiktok.com', lv: 'g', note: '不用登入：一般影片、照片輪播都可以。私人帳號不行。每則隔 8 秒以上。', ck: 'tiktok', login: 'https://www.tiktok.com/login', dom: 'tiktok.com,www.tiktok.com,m.tiktok.com' },
   { k: 'Bilibili', ab: 'B站', re: /(^|\.)(bilibili\.com|b23\.tv|bilibili\.tv)$/, home: 'https://m.bilibili.com', lv: 'g', note: '一般影片可以；登入後才有 1080P 以上，大會員內容要大會員帳號。', ck: 'bilibili', login: 'https://passport.bilibili.com/h5-app/passport/login', dom: 'bilibili.com,www.bilibili.com,m.bilibili.com,passport.bilibili.com', search: 'bilisearch' },
-  { k: '抖音', ab: '抖音', re: /(^|\.)(douyin\.com|iesdouyin\.com)$/, home: 'https://www.douyin.com', lv: 'y', note: '常改版失效，失敗先更新核心；登入後比較穩。', ck: 'douyin', login: 'https://www.douyin.com', dom: 'douyin.com,www.douyin.com,iesdouyin.com' },
-  { k: 'X', ab: 'X', re: /(^|\.)(x\.com|twitter\.com)$/, home: 'https://x.com', lv: 'g', note: '公開貼文可以；敏感內容要登入。', ck: 'x', login: 'https://x.com/i/flow/login', dom: 'x.com,twitter.com' },
+  { k: '抖音', ab: '抖音', re: /(^|\.)(douyin\.com|iesdouyin\.com)$/, home: 'https://www.douyin.com', lv: 'y', note: '不用登入：一般影片可以；常改版失效，失敗先更新核心。', ck: 'douyin', login: 'https://www.douyin.com', dom: 'douyin.com,www.douyin.com,iesdouyin.com' },
+  { k: 'X', ab: 'X', re: /(^|\.)(x\.com|twitter\.com)$/, home: 'https://x.com', lv: 'g', note: '不用登入：公開貼文可以；敏感內容才要登入（建議小號）。', ck: 'x', login: 'https://x.com/i/flow/login', dom: 'x.com,twitter.com' },
   { k: 'Instagram', ab: 'IG', re: /(^|\.)(instagram\.com|instagr\.am)$/, home: 'https://www.instagram.com', lv: 'g', note: '不用登入：公開貼文的照片、多張、影片都直接抓（跟 Repost 類 App 一樣，不碰你的帳號）。只有限時動態、看整個帳號才要「貼代碼」，建議用小號。', codeOnly: true, ck: 'instagram', login: 'https://www.instagram.com/accounts/login/', dom: 'instagram.com,www.instagram.com' },
-  { k: 'Facebook', ab: 'FB', re: /(^|\.)(facebook\.com|fb\.watch)$/, home: 'https://m.facebook.com', lv: 'y', note: '公開影片、Reels 可以；社團、私人的要用「貼代碼」。', codeOnly: true, ck: 'facebook', login: 'https://m.facebook.com/login', dom: 'facebook.com,www.facebook.com,m.facebook.com' },
-  { k: '小紅書', ab: '小紅書', re: /(^|\.)(xiaohongshu\.com|xhslink\.com)$/, home: 'https://www.xiaohongshu.com', lv: 'y', note: '影片筆記可以，時好時壞。', ck: 'xiaohongshu', login: 'https://www.xiaohongshu.com', dom: 'xiaohongshu.com,www.xiaohongshu.com' },
-  { k: '微博', ab: '微博', re: /(^|\.)(weibo\.com|weibo\.cn)$/, home: 'https://m.weibo.cn', lv: 'y', note: '部分影片要登入。', ck: 'weibo', login: 'https://passport.weibo.com/sso/signin', dom: 'weibo.com,www.weibo.com,m.weibo.cn,weibo.cn,passport.weibo.com' },
+  { k: 'Facebook', ab: 'FB', re: /(^|\.)(facebook\.com|fb\.watch)$/, home: 'https://m.facebook.com', lv: 'y', note: '不用登入：公開影片、Reels 可以；社團、私人的才要「貼代碼」（建議小號）。', codeOnly: true, ck: 'facebook', login: 'https://m.facebook.com/login', dom: 'facebook.com,www.facebook.com,m.facebook.com' },
+  { k: '小紅書', ab: '小紅書', re: /(^|\.)(xiaohongshu\.com|xhslink\.com)$/, home: 'https://www.xiaohongshu.com', lv: 'y', note: '不用登入：影片筆記可以，時好時壞；每則隔 10 秒以上。', ck: 'xiaohongshu', login: 'https://www.xiaohongshu.com', dom: 'xiaohongshu.com,www.xiaohongshu.com' },
+  { k: '微博', ab: '微博', re: /(^|\.)(weibo\.com|weibo\.cn)$/, home: 'https://m.weibo.cn', lv: 'y', note: '不用登入：大部分影片可以；部分要登入。', ck: 'weibo', login: 'https://passport.weibo.com/sso/signin', dom: 'weibo.com,www.weibo.com,m.weibo.cn,weibo.cn,passport.weibo.com' },
   { k: 'Telegram', ab: 'TG', re: /(^|\.)(t\.me|telegram\.me)$/, home: 'https://t.me', lv: 'y', tg: true, note: '沒登入：只能抓網頁版有提供的（小影片）。登入自己的帳號後，大影片、相簿、你加入的私人頻道都能下載。' },
   { k: 'Vimeo', ab: 'VM', re: /(^|\.)vimeo\.com$/, home: 'https://vimeo.com', lv: 'g', note: '公開影片可以。' },
   { k: 'Twitch', ab: 'TW', re: /(^|\.)twitch\.tv$/, home: 'https://m.twitch.tv', lv: 'g', note: '精華片段、VOD 可以；直播會錄到你取消為止。' },
