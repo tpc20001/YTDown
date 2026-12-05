@@ -128,6 +128,17 @@ def ig_embed_parse(pw):   # 嵌入頁各種寫法都讀得懂；影片貼文只�
         assert got == n, (h[:60], got, n)
     p.close()
 
+@test
+def ig_profile_burner_anon_first(pw):   # 有小號：帳號頁第一頁還是先用不登入；按繼續載入才用小號
+    nodes = [{"node": {"shortcode": "S%d" % i, "display_url": "https://cdn/a.jpg", "is_video": False}} for i in range(12)]
+    prof = json.dumps({"data": {"user": {"id": "77", "is_private": False, "edge_owner_to_timeline_media": {"count": 99, "edges": nodes}}}})
+    feed = json.dumps({"items": [{"code": "F%d" % i, "user": {"username": "demo", "pk": "77"}, "image_versions2": {"candidates": [{"url": "https://cdn/f.jpg", "width": 640, "height": 640}]}} for i in range(12)], "more_available": True, "next_max_id": "n1"})
+    p = Page(pw, mock(cookieInfo="()=>'{\"has\":true}'", http="(id,spec)=>{const o=JSON.parse(spec); __h.push([o.url,o.cookies||'']); const b=o.url.includes('web_profile_info')?%s:%s; setTimeout(()=>onHttp(JSON.stringify({id,ok:true,status:200,body:b})),30)}" % (json.dumps(prof), json.dumps(feed))))
+    p.ev("openIg('demo')"); p.wait(3000)
+    h = p.ev("__h"); assert len(h) == 1 and h[0][1] == '' and p.ev("IGP.posts.length") == 12 and p.ev("IGP.more"), h
+    p.ev("igMore()"); p.wait(25000)
+    h = p.ev("__h"); assert len(h) >= 2 and all(x[1] == 'instagram' for x in h[1:]) and p.ev("IGP.posts.length") == 24, (h, p.ev("IGP.posts.length")); p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:

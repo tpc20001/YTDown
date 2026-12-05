@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.123';
+const UI_VER = 'YTD_UI_V0.1.124';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,10 +36,10 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.123（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.124（12/6 不登入優先＋保護帳號）', [
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
-    'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則。限時動態、更多貼文才要小號',
+    'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則（有小號也是先用不登入載入第一頁，按「繼續載入」才用小號）。限時動態、更多貼文才要小號',
     '不連續猛問：每個網站兩次之間都隔幾秒、一小時有上限；網站一說太頻繁就整個網站暫停，時間到自己繼續。重試、預覽、搜尋、播放清單每一支都照這個間隔',
     'IG 不登入也有上限：一小時 60 次、一天 300 次。IG 用登入（小號）更嚴：一小時 30 次、一天 150 次；IG 一說太頻繁或起疑（要驗證、疑似自動化）就停止用登入，太頻繁時連不登入的也一起停',
     '帳號、頻道、播放清單網址不自動下載（一次會抓很多支），放進網址框讓你自己按',
@@ -1683,7 +1683,7 @@ function igStat() {
 }
 function openIg(user, uid) {
   user = String(user || '').replace(/^@/, '').trim(); if (!user) return;
-  Object.assign(IGP, { user, uid: uid || '', posts: [], sel: new Set(), next: '', more: true, loading: false, total: 0, priv: false });
+  Object.assign(IGP, { user, uid: uid || '', posts: [], sel: new Set(), next: '', more: true, loading: false, total: 0, priv: false, anonTried: false });
   $('#igGrid').innerHTML = ''; $('#igName').textContent = '@' + user + (igAccOk() ? '（用登入）' : '（不登入）'); $('#igMsg').textContent = ''; $('#igMore').hidden = true;
   $('#igPane').hidden = false; $('#igPane').scrollTop = 0; document.body.classList.add('locked'); igStat();
   igMore();
@@ -1694,21 +1694,27 @@ async function igMore() {
   IGP.loading = true; $('#igMore').disabled = true; $('#igMsg').textContent = '載入中…';
   const me = IGP.user; let msg = '';
   try {
-    if (!igAccOk()) {     // 不登入：用公開的帳號資料，看得到最新 12 則（跟沒登入用瀏覽器看一樣）
+    if (!igAccOk() || (!IGP.posts.length && !IGP.anonTried)) {     // 第一頁一律先用公開資料（不登入），有小號也一樣；要更多才用小號
+      IGP.anonTried = true;
       if (IGP.posts.length) { IGP.more = false; msg = '不登入只看得到最新 12 則；要看更多才需要貼小號的代碼'; return; }
       $('#igMsg').textContent = '讀取公開資料中…（不用登入）';
-      await igPubGate();
-      const r = await httpReq({ url: 'https://www.instagram.com/api/v1/users/web_profile_info/?username=' + encodeURIComponent(me), cookies: '', headers: IG_PUB_HDR });
-      if (r.status === 429 || /^REDIRECT/.test(r.body || '') || (r.status >= 300 && r.status < 400)) { igPubCool(); throw new Error('IG_COOL'); }
-      let u = null; try { u = (JSON.parse(r.body || '{}').data || {}).user; } catch (e) {}
-      if (!u) throw new Error('IG_NOUSER');
+      let u = null;
+      try {
+        await igPubGate();
+        const r = await httpReq({ url: 'https://www.instagram.com/api/v1/users/web_profile_info/?username=' + encodeURIComponent(me), cookies: '', headers: IG_PUB_HDR });
+        if (r.status === 429 || /^REDIRECT/.test(r.body || '') || (r.status >= 300 && r.status < 400)) { igPubCool(); throw new Error('IG_COOL'); }
+        try { u = (JSON.parse(r.body || '{}').data || {}).user; } catch (e) {}
+        if (!u) throw new Error('IG_NOUSER');
+      } catch (e) { if (!igAccOk()) throw e; u = null; }   // 有小號：公開的讀不到就改用小號（下面那段）
+      if (u) {
       IGP.uid = String(u.id || ''); IGP.total = (u.edge_owner_to_timeline_media && u.edge_owner_to_timeline_media.count) || 0; IGP.priv = !!u.is_private;
       const done = new Set((LS('hist') || []).filter(h => h.ok && !h.gone).flatMap(h => hUrls(h)).map(x => (igCode(x) || {}).code).filter(Boolean));
       const batch = ((u.edge_owner_to_timeline_media || {}).edges || []).map(e => { try { return Object.assign(igParseV1(Object.assign({ owner: { username: me, id: u.id } }, e.node)), { list: true }); } catch (x) { return null; } }).filter(Boolean);
       batch.forEach(p => { p.had = done.has(p.code); IGP.posts.push(p); if (!p.had) IGP.sel.add(p.code); });
-      igDraw(batch); IGP.more = false; igStat();
-      msg = IGP.priv ? '這是私人帳號，不登入看不到' : batch.length ? `不登入看得到最新 ${batch.length} 則（共 ${IGP.total} 則）；要看更多才需要貼小號的代碼` : '這個帳號沒有公開貼文';
+      igDraw(batch); IGP.more = igAccOk() && (IGP.total > batch.length || IGP.priv); igStat();
+      msg = igAccOk() ? (batch.length ? `先用不登入的方式載入最新 ${batch.length} 則；要更多再按「繼續載入」（會用小號）` : '') : IGP.priv ? '這是私人帳號，不登入看不到' : batch.length ? `不登入看得到最新 ${batch.length} 則（共 ${IGP.total} 則）；要看更多才需要貼小號的代碼` : '這個帳號沒有公開貼文';
       return;
+      }
     }
     if (!IGP.uid) IGP.uid = (LS('igUids') || {})[me.toLowerCase()] || '';     // 查過的帳號編號記起來，下次不用再問
     if (!IGP.uid) {     // 先用搜尋找帳號編號（比較不會被擋），找不到才查帳號資料
