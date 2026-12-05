@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.114';
+const UI_VER = 'YTD_UI_V0.1.115';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.114（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.115（12/6 不登入優先＋保護帳號）', [
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則。限時動態、更多貼文才要小號',
@@ -315,8 +315,8 @@ const CK_CODE = { instagram: 'sessionid', bilibili: 'SESSDATA', tiktok: 'session
 function req(kind, fn) { const id = kind + (++reqSeq); pend[id] = fn; return id; }
 function settle(id, v) { const f = pend[id]; if (f) { delete pend[id]; f(v); } }
 const igAccOk = () => S.cookies !== false && igOn() && igBlockAt() - Date.now() < 86400e3;   // 設定裡關掉「需要時才用登入」就完全不用   // 有登入、而且沒被長期停用
-const igOn = () => { const c = jcall('cookieInfo', 'instagram'); return !!(c && c.has); };
-function igWipe() { call('clearCookies', 'instagram'); ['igUids', 'igHits', 'igHitsD', 'igBlock', 'igWhy'].forEach(k => LS(k, null)); for (const k in igMemo) delete igMemo[k]; }   // 只清 IG 的登入和紀錄，其他平台不動
+const igOn = () => { if (Date.now() - (igOn.t || 0) > 3000) { const c = jcall('cookieInfo', 'instagram'); igOn.v = !!(c && c.has); igOn.t = Date.now(); } return igOn.v; };   // 3 秒內用上次問的結果
+function igWipe() { igOn.t = 0; call('clearCookies', 'instagram'); ['igUids', 'igHits', 'igHitsD', 'igBlock', 'igWhy'].forEach(k => LS(k, null)); for (const k in igMemo) delete igMemo[k]; }   // 只清 IG 的登入和紀錄，其他平台不動
 const cookieOk = key => { if (!key || key === 'instagram' || !S.cookies) return false;   // IG 的登入不交給 yt-dlp
   const c = jcall('cookieInfo', key); return !!(c && c.has); };
 
@@ -1489,7 +1489,7 @@ function saveCode(s, text) {
   else if (n && text) pairs = [[n, text]];
   if (!pairs.length) { toast('看不懂貼上的內容'); return false; }
   const exp = Math.floor(Date.now() / 1000) + 365 * 86400;
-  if (s.ck === 'instagram') { LS('igBlock', 0); setTimeout(pump, 30e3); setTimeout(() => toast('已存好。App 還是先不登入，抓不到才用這個帳號；一小時最多 30 次、一天 150 次', 5000), 1200); }   // 重貼 IG 登入：解除暫停（30 秒後才開始）
+  if (s.ck === 'instagram') { igOn.t = 0; LS('igBlock', 0); setTimeout(pump, 30e3); setTimeout(() => toast('已存好。App 還是先不登入，抓不到才用這個帳號；一小時最多 30 次、一天 150 次', 5000), 1200); }   // 重貼 IG 登入：解除暫停（30 秒後才開始）
   return !!call('saveCookies', s.ck, '# Netscape HTTP Cookie File\n' + pairs.map(([k, v]) => `${d}\tTRUE\t/\tTRUE\t${exp}\t${k}\t${v}`).join('\n') + '\n');
 }
 $('#bCkImport').onclick = () => { call('pickFile', 'text/*', 'cookie:' + $('#ckSite').value); };
