@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.110';
+const UI_VER = 'YTD_UI_V0.1.111';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.110（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.111（不登入優先＋所有平台都不猛問）', [
+    '設定 → 進階的「需要時才用登入資料」關掉，就所有網站（含 IG）永遠不登入',
     'IG 從帳號頁選的貼文放太久，圖片網址過期而失敗時，按重試會重新抓新的網址',
     '有網站暫停中時，下面「平台」分頁會亮一個橘點，點進去看「安全狀態」',
     '複製或分享 TikTok 帳號、YouTube 頻道／播放清單時不自動下載（一次會抓很多支），放進網址框讓你自己決定；預覽頻道只看前 100 支，不把整個頻道翻完',
@@ -335,7 +336,7 @@ function igCkText() {
 const CK_CODE = { instagram: 'sessionid', bilibili: 'SESSDATA', tiktok: 'sessionid', douyin: 'sessionid', x: 'auth_token', weibo: 'SUB', xiaohongshu: 'web_session', niconico: 'user_session' };
 function req(kind, fn) { const id = kind + (++reqSeq); pend[id] = fn; return id; }
 function settle(id, v) { const f = pend[id]; if (f) { delete pend[id]; f(v); } }
-const igAccOk = () => igOn() && igBlockAt() - Date.now() < 86400e3;   // 有登入、而且沒被長期停用
+const igAccOk = () => S.cookies !== false && igOn() && igBlockAt() - Date.now() < 86400e3;   // 設定裡關掉「需要時才用登入」就完全不用   // 有登入、而且沒被長期停用
 const igOn = () => { const c = jcall('cookieInfo', 'instagram'); return !!(c && c.has); };
 function igWipe() { call('clearCookies', 'instagram'); ['igUids', 'igHits', 'igHitsD', 'igBlock', 'igWhy'].forEach(k => LS(k, null)); for (const k in igMemo) delete igMemo[k]; }   // 只清 IG 的登入和紀錄，其他平台不動
 const cookieOk = key => { if (!key || key === 'instagram' || !S.cookies) return false;   // IG 的登入不交給 yt-dlp
