@@ -120,7 +120,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); incoming(i)?.let { js(it.first, it.second) } }
     @Deprecated("WebView 先決定要不要處理返回鍵")
     override fun onBackPressed() { web.evaluateJavascript("window.onBack&&onBack()") { r -> if (r != "true") super.onBackPressed() } }
-    override fun onDestroy() { Engine.sink = null; ui.cancel(); super.onDestroy() }   // 下載不停，交給 Engine
+    override fun onDestroy() { Engine.sink = null; Engine.waiting = 0; Engine.sync(); ui.cancel(); super.onDestroy() }   // 下載不停，交給 Engine
 
     /** 分享進來的文字、長按圖示的捷徑 */
     private fun incoming(i: Intent?): Pair<String, String>? = when (i?.action) {
@@ -231,6 +231,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun storage() = Engine.usage()
         @JavascriptInterface fun sweep(): Long = Engine.sweep()
         @JavascriptInterface fun drain() = Engine.drain()
+        @JavascriptInterface fun setWaiting(n: Int) { if (Engine.waiting != n) { Engine.waiting = n.coerceAtLeast(0); Engine.sync() } }
         @JavascriptInterface fun fgText(t: String) { Engine.fgText = t.take(120); if (Engine.count() > 0) Notify.updateOngoing(this@MainActivity, Engine.count(), Engine.fgText) }
 
         // ---- 登入、瀏覽

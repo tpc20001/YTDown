@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.120';
+const UI_VER = 'YTD_UI_V0.1.121';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.120（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.121（12/6 不登入優先＋保護帳號）', [
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則。限時動態、更多貼文才要小號',
@@ -44,6 +44,7 @@ const CHANGELOG = [
     'IG 不登入也有上限：一小時 60 次、一天 300 次。IG 用登入（小號）更嚴：一小時 30 次、一天 150 次；IG 一說太頻繁或起疑（要驗證、疑似自動化）就停止用登入，太頻繁時連不登入的也一起停',
     '帳號、頻道、播放清單網址不自動下載（一次會抓很多支），放進網址框讓你自己按',
     '看得到狀態：「平台」頁最上面有「安全狀態」（含最近 7 天被哪個網站擋過），有網站暫停時「平台」分頁亮橘點；下載清單顯示「⏳ 約幾秒後開始」；要登入的失敗有「設定登入」鈕；設定頁有「保護你的帳號」說明',
+    '排隊等間隔的時候也保持背景下載服務，App 在背景也會照時間繼續抓，不會停在那等你打開',
     '晚上更舒服：失敗改成暗紅細條；播放器小工具列移到左下角、變小',
     '修正：IG 限時動態貼了小號也抓不到；IG 圖片網址過期時按重試會重新抓；版本號 0.1.99 之後比較正確']],
   ['YTD_V0.1.26（外殼）／YTD_UI_V0.1.85（IG 不登入）', [
@@ -1278,7 +1279,10 @@ function act(j, a) {
   else if (a === 'sites') page('sites');
   else if (a === 'x') { const i = Q.indexOf(j); if (i >= 0) Q.splice(i, 1); drawStage(); counts(); saveQ(); }
 }
-function counts() { const n = Q.filter(j => j.state === 'run' || j.state === 'wait').length, b = $('#tabBadge'); b.hidden = !n; b.textContent = n; safeDot(); }
+function counts() { const n = Q.filter(j => j.state === 'run' || j.state === 'wait').length, b = $('#tabBadge'); b.hidden = !n; b.textContent = n; safeDot();
+  const w = Q.filter(j => j.state === 'wait').length;   // 排隊等間隔的也讓外殼保持背景服務
+  if (w !== counts.w) { counts.w = w; call('setWaiting', w); if (w && !running()) call('fgText', `排隊 ${w} 個（照間隔慢慢抓，避免被擋）`); }
+}
 function safeDot() {   // 有網站暫停中：「平台」分頁上亮一個橘點
   if (Date.now() - (safeDot.t || 0) < 5000) return; safeDot.t = Date.now();   // 最多 5 秒算一次（進度更新很頻繁）
   const now = Date.now(), any = Object.values(gGet('gBlock')).some(t => t > now) || (LS('igPubBlock') || 0) > now || (igOn() && igBlockAt() > now);

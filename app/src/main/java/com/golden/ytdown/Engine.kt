@@ -89,11 +89,13 @@ object Engine {
     }
 
     // ---------- 背景：有工作就掛前景服務＋WakeLock，沒工作就收掉
+    /** 畫面那邊排隊等間隔的數量：有在等也要保持背景服務，不然 App 被關掉就停在那 */
+    @Volatile var waiting = 0
     @Synchronized fun sync() {
         val n = jobs.size
         try {
-            if (n == 0) {
-                scope.launch { try { sweep() } catch (_: Exception) {} }
+            if (n == 0 && waiting == 0) scope.launch { try { sweep() } catch (_: Exception) {} }
+            if (n + waiting == 0) {
                 if (fgOn) { ctx.stopService(Intent(ctx, KeepAlive::class.java)); fgOn = false }
                 wake?.let { if (it.isHeld) it.release() }; wake = null
                 return
@@ -102,8 +104,8 @@ object Engine {
                 wake = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ytd:download").apply { setReferenceCounted(false); acquire(6 * 3600_000L) }
             }
-            if (!fgOn) { ContextCompat.startForegroundService(ctx, Intent(ctx, KeepAlive::class.java).putExtra("n", n)); fgOn = true }
-            else Notify.updateOngoing(ctx, n, fgText)
+            if (!fgOn) { ContextCompat.startForegroundService(ctx, Intent(ctx, KeepAlive::class.java).putExtra("n", n.coerceAtLeast(1))); fgOn = true }
+            else Notify.updateOngoing(ctx, n.coerceAtLeast(1), fgText)
         } catch (_: Exception) {}
     }
 
