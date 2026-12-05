@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.125';
+const UI_VER = 'YTD_UI_V0.1.126';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.125（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.126（12/6 不登入優先＋保護帳號）', [
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則（有小號也是先用不登入載入第一頁，按「繼續載入」才用小號）。限時動態、更多貼文才要小號',
@@ -1460,6 +1460,7 @@ function drawSafe() {   // 每個網站：這一小時問了幾次／上限、�
     + (L.length ? `<div class="item col"><span class="mut small">最近被擋過（7 天內）</span>${L.map(x => `<span class="small">${fmtTime(x.t)} · ${esc(x.site)}：${esc(x.why)}</span>`).join('')}</div>` : '');
 }
 $('#safeList').addEventListener('click', e => { const b = e.target.closest('[data-unblock]'); if (!b) return; const k = b.dataset.unblock;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '確定？（不建議）'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = '提早繼續'; } }, 4000); return; }   // 按兩次才算，避免誤按
   if (k === 'igpub') LS('igPubBlock', 0); else if (k === 'igacc') LS('igBlock', 0); else LS('gBlock', Object.assign(gGet('gBlock'), { [k]: 0 }));
   toast('已提早繼續。如果又被說太頻繁，會再自動暫停', 3500); drawSafe(); pump(); });
 function drawSites() {
