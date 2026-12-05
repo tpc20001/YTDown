@@ -382,3 +382,4 @@ body[data-p="dl"] main{max-width:1280px}
 #bHClr{color:var(--mut)}
 #stageSt.bad,.card.bad .st{color:#e8939c}
 .tab i.dot{min-width:8px;width:8px;height:8px;padding:0;top:6px;left:calc(50% + 10px);background:#f5a524}
+.stage.wait .st-pct{font-size:30px;color:#c3c8d0;font-weight:700}

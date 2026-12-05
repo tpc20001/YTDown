@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.124';
+const UI_VER = 'YTD_UI_V0.1.125';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.124（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.125（12/6 不登入優先＋保護帳號）', [
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則（有小號也是先用不登入載入第一頁，按「繼續載入」才用小號）。限時動態、更多貼文才要小號',
@@ -1035,7 +1035,7 @@ function drawStage() {
   // 會一直變的部分：進度、狀態文字
   const pct = j.state === 'run' ? Math.max(0, j.pct || 0) : 0;
   const bar = el.querySelector('.bar i'); if (bar) bar.style.width = (j.state === 'run' ? Math.max(2, pct) : j.state === 'wait' ? 0 : 100) + '%';
-  const pp = el.querySelector('.st-pct'); if (pp) pp.textContent = j.state === 'run' ? (pct ? Math.round(pct) + '%' : '…') : j.state === 'wait' ? '排隊中' : j.state === 'bad' ? '失敗' : '已取消';
+  const pp = el.querySelector('.st-pct'); if (pp) pp.textContent = j.state === 'run' ? (pct ? Math.round(pct) + '%' : '…') : j.state === 'wait' ? ((j.site === 'Instagram' ? igCoolMsg() : gateMsg(j.site)) ? '暫停中' : '排隊中') : j.state === 'bad' ? '失敗' : '已取消';
   const tt = el.querySelector('.st-txt'); if (tt) tt.textContent = j.state === 'bad' || j.state === 'cancel' ? '' : stText(j, 1);
   const st = $('#stageSt'); if (st) st.textContent = j.state === 'run' || j.state === 'wait' ? '' : stText(j);
 }
