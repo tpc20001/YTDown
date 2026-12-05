@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.129';
+const UI_VER = 'YTD_UI_V0.1.130';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.129（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.130（12/6 不登入優先＋保護帳號）', [
+    '下載清單還沒拿到標題時，顯示好讀的名字（例如「TikTok @某人 的影片」「IG 貼文 ABC」）而不是一長串網址',
     'IG 預覽讀不到時不再馬上用另一種方式多問一次，按下載才會（而且會隔開）',
     'IG 改用 yt-dlp 抓（不登入）的那一次也算進 IG 的次數上限；它被說太頻繁時 IG 整個暫停 30 分鐘',
     '平台頁「提早繼續」要按兩次才生效，避免誤按讓被擋的網站太早又去問',
@@ -530,6 +531,15 @@ window.onBrowse = s => {
   page('dl'); if (r.url && !addUrls(r.url, true)) toast('這頁沒有網址');
 };
 
+function urlName(u) {   // 還沒有標題時，用好讀的名字代替一長串網址
+  try {
+    const x = new URL(u), h = x.hostname.replace(/^(www|m|vm|vt)\./, ''), seg = x.pathname.split('/').filter(Boolean), st = siteOf(u).k;
+    const at = (seg.find(t => t[0] === '@') || ''), ig = u.match(/instagram\.com\/(?:[\w.]+\/)?(p|reel|reels|tv|stories)\/([\w-]+)/);
+    if (ig) return `IG ${ig[1] === 'stories' ? '限時動態' : /reel/.test(ig[1]) ? 'Reels' : '貼文'} ${ig[1] === 'stories' ? '@' + ig[2] : ig[2]}`;
+    if (at) { const id = seg[seg.length - 1]; return `${st} ${at}${/^\d{4,}$/.test(id) ? ' 的影片 #' + id.slice(-4) : ''}`; }
+    return `${st || h}${seg.length ? ' · ' + decodeURIComponent(seg[seg.length - 1]).slice(0, 24) : ''}`;
+  } catch (e) { return u; }
+}
 // ---- 解析
 function probeSpec(u, k) { const st = siteOf(u); return JSON.stringify({ args: [...(triesFor(u)[k] || []), ['--ignore-no-formats-error'], ['--sleep-requests', '1'], ['--playlist-items', '1:100']], cookies: cookieOk(st.ck) && !LOGIN_LAST(st.k) ? st.ck : '' }); }
 function probe(u, k) {
@@ -1034,7 +1044,7 @@ function drawStage() {
       : j.state === 'ok' ? '<button class="btn" data-a="open" type="button">全螢幕播放</button><button class="btn ghost" data-a="share" type="button">分享</button><button class="btn ghost" data-a="x" type="button">清掉</button>'
       : `<button class="btn" data-a="retry" type="button">重試</button>${j.state === 'bad' ? '<button class="btn ghost" data-a="detail" type="button">詳細</button>' : ''}${j.state === 'bad' && /登入|代碼|cookies/.test(j.msg || '') ? '<button class="btn ghost" data-a="sites" type="button">設定登入</button>' : ''}<button class="btn ghost" data-a="x" type="button">清掉</button>`;
     const tags = [qShow(j.q, j.res), j.playlist ? '清單' : '', j.section ? '片段' : '', j.chapters ? '章節' : '', j.sponsor ? '跳贊助' : '', j.hdSrc ? '高畫質來源' : ''].filter(Boolean);
-    box.innerHTML = `<div class="ct">${esc(j.title || j.url)}</div>
+    box.innerHTML = `<div class="ct">${esc(j.title || urlName(j.url))}</div>
       <div class="cm"><span class="badge">${esc(j.ab)}</span>${j.uploader ? `<span>${esc(j.uploader)}</span>` : ''}${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>
       <div class="st ${j.state}" id="stageSt"></div><div class="acts">${acts}</div>`;
   }
@@ -1114,7 +1124,7 @@ function drawQueue() {
   if (box.dataset.key !== key) {
     box.dataset.key = key;
     box.innerHTML = `<div class="ql-h">下載清單 <span class="mut small">${[runN ? runN + ' 個下載中' : '', waitN ? waitN + ' 個排隊' : '', doneN ? doneN + ' 個完成' : ''].filter(Boolean).join(' · ')}</span>${waitN ? '<div class="mut small" style="font-weight:400;flex-basis:100%;margin-top:2px">同一個網站會隔幾秒才抓下一個，避免被擋</div>' : ''}</div>`
-      + L.map((s, i) => `<div class="ql ${s.state}" data-id="${s.id}"><span class="ql-i">${i + 1}</span>${thumbImg(s.thumb, 'ql-t')}<div class="ql-b"><div class="ql-n">${esc(s.title || s.url)}</div><div class="ql-m"><span class="badge">${esc(s.ab)}</span><span class="ql-s"></span></div><div class="bar"><i></i></div></div>${bDone(s) ? '' : '<button class="btn sm ghost" data-a="cancel" type="button">取消</button>'}</div>`).join('');
+      + L.map((s, i) => `<div class="ql ${s.state}" data-id="${s.id}"><span class="ql-i">${i + 1}</span>${thumbImg(s.thumb, 'ql-t')}<div class="ql-b"><div class="ql-n">${esc(s.title || urlName(s.url))}</div><div class="ql-m"><span class="badge">${esc(s.ab)}</span><span class="ql-s"></span></div><div class="bar"><i></i></div></div>${bDone(s) ? '' : '<button class="btn sm ghost" data-a="cancel" type="button">取消</button>'}</div>`).join('');
   }
   L.forEach(s => {
     const r = box.querySelector(`[data-id="${s.id}"]`); if (!r) return;
