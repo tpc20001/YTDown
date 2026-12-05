@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.108';
+const UI_VER = 'YTD_UI_V0.1.109';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.108（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.109（不登入優先＋所有平台都不猛問）', [
+    '有網站暫停中時，下面「平台」分頁會亮一個橘點，點進去看「安全狀態」',
     '複製或分享 TikTok 帳號、YouTube 頻道／播放清單時不自動下載（一次會抓很多支），放進網址框讓你自己決定；預覽頻道只看前 100 支，不把整個頻道翻完',
     '複製或分享的是 IG 帳號（不是貼文）時，不再當成下載失敗；會放進網址框，按一下就打開帳號頁',
     '修正：IG 限時動態就算貼了小號也抓不到；現在有登入會用登入抓，沒登入會直接說要登入（不會白白去問）',
@@ -1290,7 +1291,11 @@ function act(j, a) {
   else if (a === 'sites') page('sites');
   else if (a === 'x') { const i = Q.indexOf(j); if (i >= 0) Q.splice(i, 1); drawStage(); counts(); saveQ(); }
 }
-function counts() { const n = Q.filter(j => j.state === 'run' || j.state === 'wait').length, b = $('#tabBadge'); b.hidden = !n; b.textContent = n; }
+function counts() { const n = Q.filter(j => j.state === 'run' || j.state === 'wait').length, b = $('#tabBadge'); b.hidden = !n; b.textContent = n; safeDot(); }
+function safeDot() {   // 有網站暫停中：「平台」分頁上亮一個橘點
+  const now = Date.now(), any = Object.values(gGet('gBlock')).some(t => t > now) || (LS('igPubBlock') || 0) > now || (igOn() && igBlockAt() > now);
+  const d = $('#tabSafe'); if (d) d.hidden = !any;
+}
 
 // 開啟時接回：存起來的佇列 + 引擎還在跑的工作 + 畫面不在時錯過的結果
 function restore() {

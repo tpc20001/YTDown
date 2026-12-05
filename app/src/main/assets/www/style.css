@@ -381,3 +381,4 @@ body[data-p="dl"] main{max-width:1280px}
 .stage.bad .st-over .bar,.stage.cancel .st-over .bar{height:4px}
 #bHClr{color:var(--mut)}
 #stageSt.bad,.card.bad .st{color:#e8939c}
+.tab i.dot{min-width:8px;width:8px;height:8px;padding:0;top:6px;left:calc(50% + 10px);background:#f5a524}
