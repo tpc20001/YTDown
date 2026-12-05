@@ -6,6 +6,7 @@ name: Build YT Download
 on:
   push:
     branches: [main]
+    paths-ignore: ['tests/**', '*.md']   # 只改測試或說明不用重新打包
   workflow_dispatch:
 permissions:
   contents: write
