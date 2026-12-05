@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.84';
+const UI_VER = 'YTD_UI_V0.1.85';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,6 +36,10 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
+  ['YTD_V0.1.26（外殼）／YTD_UI_V0.1.85（IG 不登入）', [
+    'IG 沒登入也能下載公開貼文的影片（不會用到你的帳號）',
+    'IG 按「登出」會把 IG 的登入、App 內逛 IG 網頁留下的登入、IG 的暫停和次數紀錄全部清掉；Telegram 等其他平台不動',
+    '已經登出 IG 的，更新後會自動把以前留下的 IG 登入痕跡清乾淨一次']],
   ['YTD_V0.1.25（外殼）／YTD_UI_V0.1.84（IG 登入）', [
     'IG 貼代碼改成三格：sessionid、csrftoken、ds_user_id（只貼 sessionid，剛解鎖或改過密碼的帳號 IG 常常不認）',
     '修正「Too many follow-up requests」：IG 不認登入時會一直轉址，以前 App 會跟著轉 20 次（等於問 IG 二十幾次）。新外殼完全不跟轉址；遇到這種情況 IG 下載立刻全部暫停，直到你重貼',
@@ -72,7 +76,7 @@ const SITES = [
   { k: 'Bilibili', ab: 'B站', re: /(^|\.)(bilibili\.com|b23\.tv|bilibili\.tv)$/, home: 'https://m.bilibili.com', lv: 'g', note: '一般影片可以；登入後才有 1080P 以上，大會員內容要大會員帳號。', ck: 'bilibili', login: 'https://passport.bilibili.com/h5-app/passport/login', dom: 'bilibili.com,www.bilibili.com,m.bilibili.com,passport.bilibili.com', search: 'bilisearch' },
   { k: '抖音', ab: '抖音', re: /(^|\.)(douyin\.com|iesdouyin\.com)$/, home: 'https://www.douyin.com', lv: 'y', note: '常改版失效，失敗先更新核心；登入後比較穩。', ck: 'douyin', login: 'https://www.douyin.com', dom: 'douyin.com,www.douyin.com,iesdouyin.com' },
   { k: 'X', ab: 'X', re: /(^|\.)(x\.com|twitter\.com)$/, home: 'https://x.com', lv: 'g', note: '公開貼文可以；敏感內容要登入。', ck: 'x', login: 'https://x.com/i/flow/login', dom: 'x.com,twitter.com' },
-  { k: 'Instagram', ab: 'IG', re: /(^|\.)(instagram\.com|instagr\.am)$/, home: 'https://www.instagram.com', lv: 'g', note: '照片、影片、多張貼文、限時動態都可以。用「貼代碼」貼上 sessionid、csrftoken、ds_user_id 三個值（不用在 App 裡登入）。為了保護帳號，IG 會抓得比較慢。', codeOnly: true, ck: 'instagram', login: 'https://www.instagram.com/accounts/login/', dom: 'instagram.com,www.instagram.com' },
+  { k: 'Instagram', ab: 'IG', re: /(^|\.)(instagram\.com|instagr\.am)$/, home: 'https://www.instagram.com', lv: 'g', note: '不登入也能抓公開貼文的影片。要照片、多張、限時動態、看帳號才需要「貼代碼」（sessionid、csrftoken、ds_user_id），但會用到你的帳號，IG 可能警告；為了保護帳號會抓得比較慢。', codeOnly: true, ck: 'instagram', login: 'https://www.instagram.com/accounts/login/', dom: 'instagram.com,www.instagram.com' },
   { k: 'Facebook', ab: 'FB', re: /(^|\.)(facebook\.com|fb\.watch)$/, home: 'https://m.facebook.com', lv: 'y', note: '公開影片、Reels 可以；社團、私人的要用「貼代碼」。', codeOnly: true, ck: 'facebook', login: 'https://m.facebook.com/login', dom: 'facebook.com,www.facebook.com,m.facebook.com' },
   { k: '小紅書', ab: '小紅書', re: /(^|\.)(xiaohongshu\.com|xhslink\.com)$/, home: 'https://www.xiaohongshu.com', lv: 'y', note: '影片筆記可以，時好時壞。', ck: 'xiaohongshu', login: 'https://www.xiaohongshu.com', dom: 'xiaohongshu.com,www.xiaohongshu.com' },
   { k: '微博', ab: '微博', re: /(^|\.)(weibo\.com|weibo\.cn)$/, home: 'https://m.weibo.cn', lv: 'y', note: '部分影片要登入。', ck: 'weibo', login: 'https://passport.weibo.com/sso/signin', dom: 'weibo.com,www.weibo.com,m.weibo.cn,weibo.cn,passport.weibo.com' },
@@ -228,6 +232,8 @@ function igCkText() {
 const CK_CODE = { instagram: 'sessionid', bilibili: 'SESSDATA', tiktok: 'sessionid', douyin: 'sessionid', x: 'auth_token', weibo: 'SUB', xiaohongshu: 'web_session', niconico: 'user_session' };
 function req(kind, fn) { const id = kind + (++reqSeq); pend[id] = fn; return id; }
 function settle(id, v) { const f = pend[id]; if (f) { delete pend[id]; f(v); } }
+const igOn = () => { const c = jcall('cookieInfo', 'instagram'); return !!(c && c.has); };
+function igWipe() { call('clearCookies', 'instagram'); ['igUids', 'igHits', 'igBlock', 'igWhy'].forEach(k => LS(k, null)); for (const k in igMemo) delete igMemo[k]; }   // 只清 IG 的登入和紀錄，其他平台不動
 const cookieOk = key => { if (!key || !S.cookies) return false; const c = jcall('cookieInfo', key); return !!(c && c.has); };
 
 // 把 yt-dlp 的英文錯誤翻成白話
@@ -432,7 +438,7 @@ function probe(u, k) {
   if (siteOf(u).k === 'Telegram' && has('tgJob') && tgReady()) { info = { ok: true, url: u, title: 'Telegram 貼文', heights: [], tg: true }; drawPreview(); drawQual(); return; }   // 走帳號下載，不用預覽
   info = { loading: true, url: u }; drawPreview(); drawQual();
   { const me = probeId; setTimeout(() => { if (probeId === me && info && info.loading) { info = { err: '解析超過 30 秒，先停下來了（網址可能不是影片）。還是可以直接按下載試試看', url: u }; drawPreview(); drawQual(); } }, 30000); }
-  if (siteOf(u).k === 'Instagram' && has('http')) {
+  if (siteOf(u).k === 'Instagram' && has('http') && igOn()) {
     const me = probeId, un = igUserOf(u);
     if (un) { info = { ok: true, url: u, profile: un, title: '@' + un + ' 的 IG', heights: [] }; drawPreview(); drawQual(); return; }
     igFetch(u).then(d => { if (probeId !== me) return; info = { ok: true, url: u, title: d.title, uploader: d.user, thumb: d.thumb, heights: [], ig: d, k: 0 }; drawPreview(); drawQual(); })
@@ -743,7 +749,7 @@ function modeFor(j) {
 function startJob(j) {
   if (j.site === 'Telegram' && has('tgJob') && tgReady() && !j.noTg) { tgStartJob(j); return; }
   if (j.site === 'TikTok' && S.ttHd && has('fetchJob') && has('http') && !j.noHd && !['audio', 'mp3', 'thumb'].includes(j.q) && !j.section && !j.chapters) { ttStart(j); return; }
-  if (j.site === 'Instagram' && has('fetchJob')) { igStart(j); return; }   // IG 一律走受保護的這條（不讓 yt-dlp 拿你的帳號另外去問）
+  if (j.site === 'Instagram' && has('fetchJob') && igOn()) { igStart(j); return; }   // 有貼 IG 登入：走受保護的這條（不讓 yt-dlp 拿你的帳號另外去問）；沒登入：yt-dlp 不帶帳號抓公開貼文
   runInit(j, '準備中…');
   const st = siteOf(j.url);
   const spec = { id: j.pid, url: j.url, mode: modeFor(j), args: argsFor(j), sub: S.subdir ? j.site : '', playlist: j.playlist,
@@ -1322,7 +1328,7 @@ $('#sites').onclick = e => {
   if (b.dataset.a === 'codeSave') { if (saveCode(s, s.ck === 'instagram' ? igCkText() : $('#codeIn').value)) { codeFor = -1; drawSites(); toast(`${s.k} 的登入資料已儲存`); } return; }
   if (b.dataset.a === 'home') { if (has('browse')) N.browse(s.home, 'browse', '', ''); else call('openUrl', s.home); }
   else if (b.dataset.a === 'login') { N.browse(s.login, 'login', s.ck, s.dom); toast('登入後按右上角「完成登入」', 4500); }
-  else if (b.dataset.a === 'logout') { N.clearCookies(s.ck); drawSites(); toast(`${s.k} 已登出`); }
+  else if (b.dataset.a === 'logout') { if (s.ck === 'instagram') igWipe(); else N.clearCookies(s.ck); drawSites(); toast(`${s.k} 已登出`); }
 };
 function saveCode(s, text) {
   text = String(text || '').trim().replace(/^cookie:\s*/i, ''); if (!text) return false; const n = CK_CODE[s.ck];
@@ -1774,6 +1780,7 @@ drawQual(); drawPreview(); counts(); drawVer(); drawStage();
 $('#dlOpts').hidden = !currentUrls().length;
 restore(); drawStage(); infoLine(); pump();
 { const p = LS('page'); page(p && PAGES.includes(p) ? p : 'dl'); }
+if (N && !igOn() && !LS('igWiped')) { igWipe(); LS('igWiped', 1); }   // 已經登出 IG 的：把以前留下的 IG 登入痕跡（含 App 內網頁）清乾淨，只做一次
 setTimeout(() => { if (S.autoCore && has('updateCoreCh') && Date.now() - (LS('coreAt') || 0) > 20 * 3600e3) { $('#coreMsg').textContent = '自動更新中…'; call('updateCoreCh', S.channel); } }, 1500);
 clipSoon();
 setTimeout(() => autoCheck(true), 3000);

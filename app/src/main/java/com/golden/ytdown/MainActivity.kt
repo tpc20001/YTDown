@@ -246,6 +246,16 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun clearCookies(key: String) {
             Engine.cookieFile(key).delete()
             if (key == "*") { Engine.cookieDir().deleteRecursively(); android.webkit.CookieManager.getInstance().removeAllCookies(null) }
+            if (key == "instagram") {   // App 裡逛 IG 時網頁留下的登入也一起清掉（只清 IG，其他平台不動）
+                val cm = android.webkit.CookieManager.getInstance()
+                listOf("https://www.instagram.com", "https://instagram.com", "https://i.instagram.com").forEach { u ->
+                    (cm.getCookie(u) ?: "").split(";").map { it.substringBefore("=").trim() }.filter { it.isNotEmpty() }.forEach { n ->
+                        listOf(".instagram.com", "www.instagram.com", "instagram.com").forEach { d -> cm.setCookie(u, "$n=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; Domain=$d") }
+                        cm.setCookie(u, "$n=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/")
+                    }
+                }
+                cm.flush()
+            }
         }
 
         // ---- 檔案
