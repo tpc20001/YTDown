@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.98';
+const UI_VER = 'YTD_UI_V0.1.99';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.98（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.99（不登入優先＋所有平台都不猛問）', [
+    '晚上看更舒服：失敗時不再整條亮紅，改成暗紅細條、柔和的字；紀錄的「全部清空」改成灰色，不容易誤按',
     'IG 帳號頁不登入也能看：打開帳號會看到最新 12 則（跟沒登入用瀏覽器看一樣），可以勾選下載；每則下載時再照間隔抓完整內容。要看更多才需要小號',
     '不登入時不再去搜尋 IG 帳號（搜尋會用到帳號），改成直接打開完整帳號名稱',
     'IG App 分享出來的 /share/… 短網址也能不登入抓：先問一次它轉到哪一則（不帶登入、不跟過去），再照一般方式抓',

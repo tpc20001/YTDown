@@ -375,3 +375,9 @@ body[data-p="dl"] main{max-width:1280px}
 .badge.lg{border-color:#f5a524;color:#f5a524}
 .p-tools{justify-content:flex-start;gap:6px;padding-left:4px}
 .p-tools button{padding:5px 10px;font-size:12px;opacity:.85}
+/* 晚上看：失敗不要整條亮紅，改成暗紅細條＋柔和的字 */
+.stage.bad .bar i,.stage.cancel .bar i{background:rgba(255,92,108,.45)}
+.stage.bad .st-pct,.stage.cancel .st-pct{font-size:22px;color:#e8939c}
+.stage.bad .st-over .bar,.stage.cancel .st-over .bar{height:4px}
+#bHClr{color:var(--mut)}
+#stageSt.bad,.card.bad .st{color:#e8939c}
