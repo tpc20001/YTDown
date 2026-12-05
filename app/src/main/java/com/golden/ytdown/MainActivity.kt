@@ -142,7 +142,8 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- 熱更新：www 包
     private fun wwwDir() = File(filesDir, "www")
-    private fun verOf(s: String?) = (s ?: "").filter { it.isDigit() }.toLongOrNull() ?: 0L
+    private fun verOf(s: String?): Long { val m = Regex("(\\d+)\\.(\\d+)\\.(\\d+)").find(s ?: "") ?: return (s ?: "").filter { it.isDigit() }.toLongOrNull() ?: 0L   // 0.1.99 < 0.1.100 < 0.2.0
+        return m.groupValues[1].toLong() * 1_000_000 + m.groupValues[2].toLong() * 1_000 + m.groupValues[3].toLong() }
     private fun builtinVer() = try { assets.open("www/version.txt").bufferedReader().readText().trim() } catch (_: Exception) { "" }
     private fun liveVer(): String { val f = File(wwwDir(), "version.txt"); return if (f.exists()) f.readText().trim() else "" }
     private fun loadUi() {

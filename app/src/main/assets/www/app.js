@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.99';
+const UI_VER = 'YTD_UI_V0.1.100';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.99（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.100（不登入優先＋所有平台都不猛問）', [
+    '版本號比較改成一段一段比（0.1.99 → 0.1.100 不會被當成舊版）',
     '晚上看更舒服：失敗時不再整條亮紅，改成暗紅細條、柔和的字；紀錄的「全部清空」改成灰色，不容易誤按',
     'IG 帳號頁不登入也能看：打開帳號會看到最新 12 則（跟沒登入用瀏覽器看一樣），可以勾選下載；每則下載時再照間隔抓完整內容。要看更多才需要小號',
     '不登入時不再去搜尋 IG 帳號（搜尋會用到帳號），改成直接打開完整帳號名稱',
@@ -1554,7 +1555,7 @@ $('#bCore').onclick = () => { if (!has('updateCoreCh')) return; $('#coreMsg').te
 window.onCore = m => { $('#coreMsg').textContent = m; $('#bCore').disabled = false; LS('coreAt', Date.now()); drawVer(); if (/已更新/.test(m)) toast('下載核心' + m); };
 
 // ---- App 更新：update.json = {ver, zip, shell, apk}
-const verNum = v => +(String(v || '').replace(/\D/g, '') || 0);
+const verNum = v => { const m = String(v || '').match(/(\d+)\.(\d+)\.(\d+)/); return m ? m[1] * 1e6 + m[2] * 1e3 + +m[3] : +(String(v || '').replace(/\D/g, '') || 0); };   // 0.1.99 < 0.1.100 < 0.2.0
 let apkHref = '';
 const UPD_DEFAULT = 'https://github.com/tpc20001/YTDown/releases/latest/download/update.json';
 const updUrl = () => LS('updurl') || UPD_DEFAULT;
