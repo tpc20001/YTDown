@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.117';
+const UI_VER = 'YTD_UI_V0.1.118';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.117（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.118（12/6 不登入優先＋保護帳號）', [
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則。限時動態、更多貼文才要小號',
@@ -1084,7 +1084,8 @@ function slideTo(n, dir, fromAuto) {
   }
 }
 function waitShort(j) {   // 清單裡一行放得下的等待說明
-  if (j.site !== 'Instagram') { const m = gateMsg(j.site); if (m) return '⏸ ' + m.replace(j.site + ' ', ''); const g = Math.round((gateAt(j.site) - Date.now()) / 1000); if (g > 3) return `⏳ 約 ${g >= 60 ? Math.ceil(g / 60) + ' 分' : g + ' 秒'}後開始`; }
+  if (j.site !== 'Instagram') { const m = gateMsg(j.site); if (m) return '⏸ ' + m.replace(j.site + ' ', ''); const [gap] = gcfg(j.site), ahead = [...Q].reverse().filter(x => x.state === 'wait' && x.site === j.site).indexOf(j);   // 前面還有幾個同網站的在等
+    const g = Math.round((gateAt(j.site) - Date.now()) / 1000 + Math.max(0, ahead) * gap * 1.3); if (g > 3) return `⏳ 約 ${g >= 60 ? Math.ceil(g / 60) + ' 分' : g + ' 秒'}後開始`; }
   return stText(j);
 }
 function drawQueue() {
