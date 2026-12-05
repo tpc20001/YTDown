@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.130';
+const UI_VER = 'YTD_UI_V0.1.131';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.130（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.131（12/6 不登入優先＋保護帳號）', [
+    '暫停到幾點寫得更清楚：今天只寫時間，一小時內再加「約幾分鐘」',
     '下載清單還沒拿到標題時，顯示好讀的名字（例如「TikTok @某人 的影片」「IG 貼文 ABC」）而不是一長串網址',
     'IG 預覽讀不到時不再馬上用另一種方式多問一次，按下載才會（而且會隔開）',
     'IG 改用 yt-dlp 抓（不登入）的那一次也算進 IG 的次數上限；它被說太頻繁時 IG 整個暫停 30 分鐘',
@@ -132,6 +133,7 @@ const fmtDur = s => { s = Math.round(+s || 0); if (!s) return ''; const h = Math
 const fmtSize = b => { b = +b || 0; if (b <= 0) return ''; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i > 1 ? 1 : 0) + ' ' + u[i]; };
 const fmtEta = s => { s = +s || 0; if (s <= 0) return ''; return s >= 3600 ? Math.floor(s / 3600) + ' 時 ' + Math.floor(s % 3600 / 60) + ' 分' : s >= 60 ? Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒' : s + ' 秒'; };
 const fmtTime = t => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtAt = t => { const d = new Date(t), m = Math.round((t - Date.now()) / 60e3), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; return m > 0 && m < 60 ? `${hm}（約 ${m} 分鐘）` : d.toDateString() === new Date().toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`; };   /* 暫停到幾點：今天只寫時間，一小時內加上還剩幾分鐘 */
 const qLabel = m => { const q = QUALS.find(x => x[0] == m); return q ? q[1] : (m + 'p'); };
 // 實際會拿到的畫質：選「最好」＝影片最高的；選的比影片高，就只有影片最高的
 const resFor = (q, max) => !max ? 0 : isNaN(+q) ? (q === 'best' ? max : 0) : Math.min(+q, max);
@@ -193,7 +195,7 @@ const igCoolMsg = () => {   // 不登入那條也停了才算「IG 暫停中」�
   const now = Date.now(), pub = LS('igPubBlock') || 0, acc = igOn() ? igBlockAt() : 0;
   if (pub <= now) return '';
   const t = acc > now ? Math.min(pub, acc) : pub;
-  return `IG 暫停中，${fmtTime(t)} 後自動繼續（IG 暫時擋這台手機的網路，跟帳號無關）`;
+  return `IG 暫停中，${fmtAt(t)}後自動繼續（IG 暫時擋這台手機的網路，跟帳號無關）`;
 };
 async function igGate() {
   if (igBlockAt() > Date.now()) throw new Error('IG_COOL');
@@ -882,7 +884,7 @@ function gateHit(s) { const [gap] = gcfg(s); if (!gap) return; const now = Date.
   LS('gHits', Object.assign(gGet('gHits'), { [s]: [...gHits(s), now] })); LS('gNext', Object.assign(gGet('gNext'), { [s]: now + gap * 1e3 * (1 + Math.random() * 0.6) })); }
 function safeLog(site, why) { LS('safeLog', [{ t: Date.now(), site, why }, ...(LS('safeLog') || [])].slice(0, 20)); }   // 被網站擋的紀錄（安全狀態裡看得到）
 function gateCool(s) { safeLog(s, '說太頻繁，暫停 ' + (gcfg(s)[2] || 15) + ' 分鐘'); const m = gcfg(s)[2] || 15; LS('gBlock', Object.assign(gGet('gBlock'), { [s]: Date.now() + m * 60e3 })); toast(`${s} 說太頻繁了：${s} 先暫停 ${m} 分鐘，時間到自己繼續`, 6000); }
-const gateMsg = s => { const t = gGet('gBlock')[s] || 0; return t > Date.now() ? `${s} 暫停中，${fmtTime(t)} 後自動繼續` : ''; };
+const gateMsg = s => { const t = gGet('gBlock')[s] || 0; return t > Date.now() ? `${s} 暫停中，${fmtAt(t)}後自動繼續` : ''; };
 function gWake() { clearTimeout(gWake.t); const ts = Q.filter(j => j.state === 'wait').map(j => gateAt(j.site)).filter(t => t > Date.now()); if (ts.length) gWake.t = setTimeout(pump, Math.min(Math.min(...ts) - Date.now() + 500, 30 * 60e3)); }
 const RATE_RE = /HTTP Error 429|Too Many Requests|rate.?limit|Please wait a few|try again later|confirm you.?re not a bot|captcha|請求過於頻繁|操作太频繁|频繁/i;
 const LOGIN_RE = /log ?in|sign in|cookies|private|confirm your age|age.?restricted|members.?only|登入|登录/i;
@@ -1467,7 +1469,7 @@ $('#bHClrYes').onclick = () => { LS('hist', []); $('#hClrAsk').hidden = true; dr
 function drawSafe() {   // 每個網站：這一小時問了幾次／上限、暫停到幾點
   const el = $('#safeList'); if (!el) return;
   const rows = [];
-  const row = (k, n, cap, blk, key) => rows.push(`<div class="item"><span>${esc(k)}<small>${blk > Date.now() ? `<b style="color:var(--warn,#f5a524)">暫停中，${fmtTime(blk)} 後自動繼續</b>` : `這一小時問了 ${n}／${cap} 次`}</small></span>${blk > Date.now() ? `<button class="btn sm ghost" data-unblock="${esc(key)}" type="button">提早繼續</button>` : ''}</div>`);
+  const row = (k, n, cap, blk, key) => rows.push(`<div class="item"><span>${esc(k)}<small>${blk > Date.now() ? `<b style="color:var(--warn,#f5a524)">暫停中，${fmtAt(blk)}後自動繼續</b>` : `這一小時問了 ${n}／${cap} 次`}</small></span>${blk > Date.now() ? `<button class="btn sm ghost" data-unblock="${esc(key)}" type="button">提早繼續</button>` : ''}</div>`);
   const ph = igPubHits().length, pb = LS('igPubBlock') || 0; if (ph || pb > Date.now()) row(`Instagram（不登入，今天 ${igPubDay().length}／300）`, ph, 60, pb, 'igpub');
   if (igOn()) { const ah = igHits().length, ab = igBlockAt(); row(`Instagram（用登入，今天 ${igHitsDay().length}／${IG_DAY}）`, ah, IG_HOUR, ab, 'igacc'); }
   Object.keys(Object.assign({}, gGet('gHits'), gGet('gBlock'))).forEach(k => { const n = gHits(k).length, b = gGet('gBlock')[k] || 0; if (n || b > Date.now()) row(k, n, gcfg(k)[1], b, k); });
@@ -1527,7 +1529,7 @@ function saveCode(s, text) {
     igOn.t = 0; const sid = (pairs.find(p => p[0] === 'sessionid') || [])[1] || '', h = sid ? strHash(sid) : '', same = h && h === LS('igSidH');
     LS('igSidH', h);
     if (!same || igBlockAt() <= Date.now()) { LS('igBlock', 0); setTimeout(pump, 30e3); setTimeout(() => toast('已存好。App 還是先不登入，抓不到才用這個帳號；一小時最多 30 次、一天 150 次', 5000), 1200); }
-    else setTimeout(() => toast(`是同一個帳號，先讓它休息到 ${fmtTime(igBlockAt())}，期間只用不登入的方式抓`, 6000), 1200);
+    else setTimeout(() => toast(`是同一個帳號，先讓它休息到 ${fmtAt(igBlockAt())}，期間只用不登入的方式抓`, 6000), 1200);
   }
   return ok;
 }
