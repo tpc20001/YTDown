@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.97';
+const UI_VER = 'YTD_UI_V0.1.98';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.97（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.98（不登入優先＋所有平台都不猛問）', [
+    'IG 帳號頁不登入也能看：打開帳號會看到最新 12 則（跟沒登入用瀏覽器看一樣），可以勾選下載；每則下載時再照間隔抓完整內容。要看更多才需要小號',
+    '不登入時不再去搜尋 IG 帳號（搜尋會用到帳號），改成直接打開完整帳號名稱',
     'IG App 分享出來的 /share/… 短網址也能不登入抓：先問一次它轉到哪一則（不帶登入、不跟過去），再照一般方式抓',
     '抓不到、而且是要登入的那種，下載頁會多一顆「設定登入」直接帶你到平台頁',
     '「平台」頁每個網站的說明改成先寫「不用登入能抓什麼」，要登入的情況才另外說（建議小號）',
@@ -497,6 +499,7 @@ $('#results').onclick = e => { const b = e.target.closest('.res'); if (!b) retur
 async function igSearch(q) {
   q = q.replace(/^@/, '').trim(); const R = $('#results');
   const direct = `<button class="res" type="button" data-ig="${esc(q)}"><span class="res-b"><span class="res-t">直接打開 @${esc(q)}</span><span class="res-m">帳號名稱要完全一樣</span></span></button>`;
+  if (!igAccOk()) { R.innerHTML = direct + '<p class="mut small pad">不登入不能搜尋帳號（搜尋會用到帳號）；帳號名稱打完整，按上面直接打開就好。</p>'; return; }
   R.innerHTML = '<div class="skel" style="height:56px"></div><div class="skel" style="height:56px"></div>';
   try {
     const j = await igGet('web/search/topsearch/?context=user&query=' + encodeURIComponent(q));
@@ -1659,6 +1662,22 @@ async function igMore() {
   IGP.loading = true; $('#igMore').disabled = true; $('#igMsg').textContent = '載入中…';
   const me = IGP.user; let msg = '';
   try {
+    if (!igAccOk()) {     // 不登入：用公開的帳號資料，看得到最新 12 則（跟沒登入用瀏覽器看一樣）
+      if (IGP.posts.length) { IGP.more = false; msg = '不登入只看得到最新 12 則；要看更多才需要貼小號的代碼'; return; }
+      $('#igMsg').textContent = '讀取公開資料中…（不用登入）';
+      await igPubGate();
+      const r = await httpReq({ url: 'https://www.instagram.com/api/v1/users/web_profile_info/?username=' + encodeURIComponent(me), cookies: '', headers: IG_PUB_HDR });
+      if (r.status === 429 || /^REDIRECT/.test(r.body || '') || (r.status >= 300 && r.status < 400)) { igPubCool(); throw new Error('IG_COOL'); }
+      let u = null; try { u = (JSON.parse(r.body || '{}').data || {}).user; } catch (e) {}
+      if (!u) throw new Error('IG_NOUSER');
+      IGP.uid = String(u.id || ''); IGP.total = (u.edge_owner_to_timeline_media && u.edge_owner_to_timeline_media.count) || 0; IGP.priv = !!u.is_private;
+      const done = new Set((LS('hist') || []).filter(h => h.ok && !h.gone).flatMap(h => hUrls(h)).map(x => (igCode(x) || {}).code).filter(Boolean));
+      const batch = ((u.edge_owner_to_timeline_media || {}).edges || []).map(e => { try { return Object.assign(igParseV1(Object.assign({ owner: { username: me, id: u.id } }, e.node)), { list: true }); } catch (x) { return null; } }).filter(Boolean);
+      batch.forEach(p => { p.had = done.has(p.code); IGP.posts.push(p); if (!p.had) IGP.sel.add(p.code); });
+      igDraw(batch); IGP.more = false; igStat();
+      msg = IGP.priv ? '這是私人帳號，不登入看不到' : batch.length ? `不登入看得到最新 ${batch.length} 則（共 ${IGP.total} 則）；要看更多才需要貼小號的代碼` : '這個帳號沒有公開貼文';
+      return;
+    }
     if (!IGP.uid) IGP.uid = (LS('igUids') || {})[me.toLowerCase()] || '';     // 查過的帳號編號記起來，下次不用再問
     if (!IGP.uid) {     // 先用搜尋找帳號編號（比較不會被擋），找不到才查帳號資料
       $('#igMsg').textContent = '找帳號中…（為了保護你的 IG，每次問 IG 會隔 10～20 秒）';
@@ -1696,7 +1715,7 @@ $('#igDl').onclick = () => {
   const L = IGP.posts.filter(p => IGP.sel.has(p.code)); if (!L.length) return;
   const who = IGP.user;
   const grp = L.length > 1 ? newGrp() : '';
-  L.forEach(p => enqueue(`https://www.instagram.com/p/${p.code}/`, 'best', { ok: true, title: p.title, thumb: p.thumb, uploader: p.user || who, uid: p.uid || IGP.uid, ig: p, heights: [] }, { bulk: true, grp, grpN: L.length }));
+  L.forEach(p => enqueue(`https://www.instagram.com/p/${p.code}/`, 'best', { ok: true, title: p.title, thumb: p.thumb, uploader: p.user || who, uid: p.uid || IGP.uid, ig: p.list ? null : p, heights: [] }, { bulk: true, grp, grpN: L.length }));   // 不登入看到的清單資料不完整：每則下載時再照閘門抓完整的
   igClose(); page('dl'); toast(`已加入 ${L.length} 則，會照順序下載`, 3500);
 };
 
