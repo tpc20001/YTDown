@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.100';
+const UI_VER = 'YTD_UI_V0.1.101';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.100（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.101（不登入優先＋所有平台都不猛問）', [
+    'IG 不登入兩種方式都抓不到時，隔 8～14 秒才換最後一種，不會連著問',
     '版本號比較改成一段一段比（0.1.99 → 0.1.100 不會被當成舊版）',
     '晚上看更舒服：失敗時不再整條亮紅，改成暗紅細條、柔和的字；紀錄的「全部清空」改成灰色，不容易誤按',
     'IG 帳號頁不登入也能看：打開帳號會看到最新 12 則（跟沒登入用瀏覽器看一樣），可以勾選下載；每則下載時再照間隔抓完整內容。要看更多才需要小號',
@@ -798,7 +799,7 @@ async function igStart(j) {
     if (!j.igWait) return; j.igWait = false;
     const m = String(e.message || e);
     if (/IG_COOL/.test(m)) { j.state = 'wait'; j.stage = ''; drawCard(j); saveQ(); setTimeout(pump, 1000); return; }   // 暫停中：回去排隊等，不算失敗
-    if (!igAccOk() && !j.noAnon && !/IG_URL|IG_COOL/.test(m)) { j.noAnon = true; startJob(j); return; }   // 沒登入：最後交給 yt-dlp（也不帶登入）
+    if (!igAccOk() && !j.noAnon && !/IG_URL|IG_COOL/.test(m)) { j.noAnon = true; igNext = Date.now() + 8e3 + Math.random() * 6e3; j.state = 'wait'; j.stage = '等一下改用另一種方式（不登入）…'; drawCard(j); saveQ(); igWake(); return; }   // 沒登入：隔幾秒再交給 yt-dlp（也不帶登入）
     window.onDone(JSON.stringify({ id: j.pid, ok: false, msg: m }));
   }
 }
