@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.103';
+const UI_VER = 'YTD_UI_V0.1.104';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.103（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.104（不登入優先＋所有平台都不猛問）', [
+    '搜尋影片也算一次、照同一個網站的間隔（YouTube 剛被說太頻繁時不會再去搜尋）',
     '下載整個播放清單時，每支之間隨機停 5～12 秒，不會一口氣連抓幾十支',
     'IG 排隊的等待時間算得更準（同時看不登入和用登入兩條的間隔），畫面顯示的秒數也跟著對',
     'IG 不登入兩種方式都抓不到時，隔 8～14 秒才換最後一種，不會連著問',
@@ -498,7 +499,9 @@ function doSearch() {
       return `<button class="res" type="button" data-u="${esc(url)}">${thumbImg(th)}<span class="res-b"><span class="res-t">${esc(e.title || url)}</span><span class="res-m">${esc([e.channel || e.uploader, fmtDur(e.duration), e.view_count ? Number(e.view_count).toLocaleString('zh-TW') + ' 次觀看' : ''].filter(Boolean).join(' · '))}</span></span></button>`;
     }).join('');
   });
-  call('exec', id, `${src}15:${q}`, JSON.stringify({ args: [['--flat-playlist'], ['--dump-single-json'], ['--no-warnings']] }));
+  const site = { ytsearch: 'YouTube', bilisearch: 'Bilibili', scsearch: 'SoundCloud' }[src] || 'YouTube', w = gateAt(site) - Date.now();   // 搜尋也照同一個網站的間隔
+  if (w > 20e3) { settle(id, { ok: false, err: (gateMsg(site) || site + ' 剛問過好幾次') + '，等一下再搜尋' }); return; }
+  setTimeout(() => { gateHit(site); call('exec', id, `${src}15:${q}`, JSON.stringify({ args: [['--flat-playlist'], ['--dump-single-json'], ['--no-warnings']] })); }, Math.max(0, w));
 }
 $('#results').onclick = e => { const b = e.target.closest('.res'); if (!b) return; if (b.dataset.ig) { openIg(b.dataset.ig, b.dataset.uid); return; } urlBox.value = b.dataset.u; onInput(); };
 async function igSearch(q) {
