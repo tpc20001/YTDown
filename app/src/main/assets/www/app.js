@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.128';
+const UI_VER = 'YTD_UI_V0.1.129';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.128（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.129（12/6 不登入優先＋保護帳號）', [
+    'IG 預覽讀不到時不再馬上用另一種方式多問一次，按下載才會（而且會隔開）',
     'IG 改用 yt-dlp 抓（不登入）的那一次也算進 IG 的次數上限；它被說太頻繁時 IG 整個暫停 30 分鐘',
     '平台頁「提早繼續」要按兩次才生效，避免誤按讓被擋的網站太早又去問',
     'IG 被擋後重貼同一個帳號不會解除休息，要換帳號（或等時間到）才會再用登入',
@@ -540,7 +541,7 @@ function probe(u, k) {
     const me = probeId, un = igUserOf(u);
     if (un) { info = { ok: true, url: u, profile: un, title: '@' + un + ' 的 IG', heights: [] }; drawPreview(); drawQual(); return; }
     igPub(u).catch(e => igAccOk() && !/IG_COOL|IG_URL/.test(String(e.message)) ? igFetch(u) : Promise.reject(e)).then(d => { if (probeId !== me) return; info = { ok: true, url: u, title: d.title, uploader: d.user, thumb: d.thumb, heights: [], ig: d, k: 0 }; drawPreview(); drawQual(); })
-      .catch(e => { if (probeId !== me) return; if (!igAccOk() && !/IG_COOL|IG_STORY/.test(String(e.message)) && has('probe')) { N.probe(probeId, u, probeSpec(u, k)); return; } info = /IG_COOL/.test(String(e.message)) ? { ok: true, url: u, title: 'IG 貼文（' + igCoolMsg() + '）', heights: [] } : { err: friendly(String(e.message || e)), url: u }; drawPreview(); drawQual(); });
+      .catch(e => { if (probeId !== me) return; if (!/IG_COOL|IG_STORY|IG_URL/.test(String(e.message))) { info = { ok: true, url: u, title: 'IG 貼文（預覽讀不到；按下載會隔一下再用另一種方式試）', heights: [] }; drawPreview(); drawQual(); return; }   /* 預覽不再馬上用 yt-dlp 多問一次 */ info = /IG_COOL/.test(String(e.message)) ? { ok: true, url: u, title: 'IG 貼文（' + igCoolMsg() + '）', heights: [] } : { err: friendly(String(e.message || e)), url: u }; drawPreview(); drawQual(); });
     return;
   }
   if (!has('probe')) { info = null; drawPreview(); return; }
