@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.106';
+const UI_VER = 'YTD_UI_V0.1.107';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.106（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.107（不登入優先＋所有平台都不猛問）', [
+    '複製或分享的是 IG 帳號（不是貼文）時，不再當成下載失敗；會放進網址框，按一下就打開帳號頁',
     '修正：IG 限時動態就算貼了小號也抓不到；現在有登入會用登入抓，沒登入會直接說要登入（不會白白去問）',
     'IG 用登入被說太頻繁時，不登入那條也一起停 2 小時（同一台手機先完全不碰 IG）；排隊的等待說明更準',
     '搜尋影片也算一次、照同一個網站的間隔（YouTube 剛被說太頻繁時不會再去搜尋）',
@@ -660,6 +661,10 @@ const isDone = u => doneKeys().includes(urlKey(u)) || u === LS('lastClip');
 // 剪貼簿只收支援的網站（避免複製到文章、別的連結就去解析）
 const goodUrl = u => siteOf(u) !== OTHER;
 function autoGo(u) { markDone(u); page('dl'); enqueue(u, S.quality, null, { sponsor: S.sponsor }); }
+function igProfileOnly(u) {   // IG 帳號網址（不是貼文）：放進網址框讓你按「打開帳號」，不自動去問 IG
+  if (siteOf(u).k !== 'Instagram' || !igUserOf(u)) return false;
+  page('dl'); urlBox.value = u; onInput(); toast('這是 IG 帳號：按下面的按鈕打開帳號頁', 3000); return true;
+}
 function checkClip() {
   if (!has('paste') || !S.clip) return;
   const u = urlsIn(N.paste()).find(goodUrl); if (!u) return;               // 不是支援的網站（文章、其他連結）：不理它
@@ -668,6 +673,7 @@ function checkClip() {
   const seen = seenUrl(u);
   if (seen === 'busy') return;
   if (seen === 'had') { toast('剪貼簿的網址之前下載過了，略過', 2200); return; }
+  if (igProfileOnly(u)) return;
   autoGo(u); grabFx(1, '開始下載（' + siteOf(u).k + '）');
 }
 // 回到 App 時，系統可能還沒把剪貼簿交給我們，所以分幾次讀
@@ -682,6 +688,7 @@ window.onShareBg = (t, inApp) => {
   const all = [...new Set(urlsIn(t))], L = all.filter(goodUrl).length ? all.filter(goodUrl) : all.slice(0, 1);   // 有支援的網站就只抓那些；都不是就試第一個
   const say = m => inApp ? toast(m, 2500) : call('toastTop', m);
   if (!L.length) { say('分享的內容裡沒有網址'); setTimeout(() => call('bgDone'), 300); return; }
+  if (L.length === 1 && igUserOf(L[0]) && siteOf(L[0]).k === 'Instagram') { markDone(L[0]); igProfileOnly(L[0]); return; }   // 帳號：把 App 留在前面讓你按
   const fresh = L.filter(u => !seenUrl(u));
   L.forEach(markDone);
   const grp = fresh.length > 1 ? newGrp() : '';
