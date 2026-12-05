@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.92';
+const UI_VER = 'YTD_UI_V0.1.93';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.92（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.27（外殼）／YTD_UI_V0.1.93（不登入優先＋所有平台都不猛問）', [
+    '設定頁多一段「保護你的帳號」說明；抓不到時的訊息改成「這則不登入抓不到，真的要再用小號」',
     '紀錄裡有用到登入的那幾則，會多一個橘色「用登入」標籤，一眼看得出哪些沒碰帳號',
     'YouTube 說「懷疑是機器人」時，整個 YouTube 暫停一段時間自己繼續，訊息也改成不要急著登入',
     'TikTok 高畫質來源找不到時，也回去排隊照間隔，不馬上再問；下載清單的等待說明改短（⏳ 約幾秒後開始），順序照網址順序',
@@ -324,7 +325,7 @@ function friendly(m, site) {
   if (site === 'Telegram' && /沒有產生檔案|No video formats|Unsupported URL|No media/i.test(m)) return '這支影片太大，Telegram 網頁版沒有提供。到「平台」→ Telegram 登入你的帳號，就能下載。';
   if (/IG_URL/.test(m)) return '看不懂這個 IG 網址。請用貼文、Reels、限時動態或個人頁的連結。';
   if (/IG_NOUSER/.test(m)) return '找不到這個 IG 帳號，確認帳號名稱有沒有打對。';
-  if (/IG_(NONE|HTTP)/.test(m)) return 'IG 沒有回傳內容（可能是私人帳號、貼文被刪，或登入過期要重新登入）。' + (igDet ? `（IG 回應 ${igDet}）` : '');
+  if (/IG_(NONE|HTTP)/.test(m)) return 'IG 不登入抓不到這則（可能是私人帳號、限時動態，或貼文被刪）。真的要的話，到「平台」→ Instagram 貼小號的代碼再試。' + (igDet ? `（IG 回應 ${igDet}）` : '');
   if (site === 'YouTube' && /Requested format is not available|Only images are available|n challenge|JavaScript runtime/i.test(m)) {
     return 'YouTube 沒給影片格式。先到「更新」→ 更新下載核心（可換測試版），再試一次。';
   }
@@ -335,7 +336,7 @@ function friendly(m, site) {
     [/confirm you.?re not a bot/i, 'YouTube 懷疑是機器人。App 已經把 YouTube 暫停一段時間，時間到會自己繼續；不要急著匯入登入，過一陣子通常就好了。'],
     [/Sign in to confirm your age/i, 'YouTube 年齡限制的影片要登入才能看。需要的話到「平台」匯入 YouTube 的 cookies.txt（建議小號）。'],
     [/Private video|This video is private/i, '這是私人影片，沒辦法下載。'],
-    [/members-only|Join this channel|premium|大会员|會員/i, '這是會員限定內容，要用有會員的帳號登入。'],
+    [/members-only|Join this channel|premium|大会员|會員/i, '這是會員限定內容，只有付費會員的帳號才看得到。'],
     [/not available in your country|geo.?restrict|not made this video available|地区/i, '這部影片有地區限制。可以在設定填代理伺服器試試。'],
     [/Video unavailable|has been removed|does not exist|HTTP Error 404/i, '影片不存在或已被刪除。'],
     [/Unsupported URL/i, '不支援這個網址。確認是影片頁的網址。'],
@@ -343,7 +344,7 @@ function friendly(m, site) {
     [/HTTP Error 403|Forbidden/i, '被網站拒絕（403）。先更新下載核心；要登入的網站先到「平台」登入。'],
     [/HTTP Error 400|Precondition check failed/i, '網站拒絕請求（400），通常是規則改了。先更新下載核心。'],
     [/HTTP Error 429|Too Many Requests/i, '下載太頻繁被暫時擋住（429），休息一下再試。'],
-    [/login|log in|logged.?in|cookies|authenticat/i, '這個內容需要登入。到「平台」頁按這個網站的「登入」或「貼代碼」。'],
+    [/login|log in|logged.?in|cookies|authenticat/i, '這則不登入抓不到（私人或有限制）。真的要的話，到「平台」頁幫這個網站設定登入（建議用小號），App 會先不登入、抓不到才用。'],
     [/aria2|libaria2c/i, '加速下載在這個網站失敗了，到設定把「加速下載」關掉再試。'],
     [/Unable to download webpage|timed out|Network is unreachable|Failed to resolve|Connection (reset|refused)|SSL/i, '網路連不上，確認手機有網路（或關掉 VPN）再試。'],
     [/No space left/i, '手機空間不夠了。'],
