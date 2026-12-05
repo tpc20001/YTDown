@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.112';
+const UI_VER = 'YTD_UI_V0.1.113';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.112（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.113（12/6 不登入優先＋保護帳號）', [
+    'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則。限時動態、更多貼文才要小號',
     '不連續猛問：每個網站兩次之間都隔幾秒、一小時有上限；網站一說太頻繁就整個網站暫停，時間到自己繼續。重試、預覽、搜尋、播放清單每一支都照這個間隔',
@@ -1454,7 +1455,7 @@ function drawSites() {
       ${logged ? `<span class="ok-t"> · 已登入 ${fmtTime(c.time)}</span>` : ''}<span class="site-d" style="display:block">${esc(s.note)}</span></span>
       <span class="site-acts">${s.tg && has('tgInfo') ? (tgS.state === 'ready' ? '<button class="btn sm ghost" data-a="tgOut" type="button">登出</button>' : '<button class="btn sm" data-a="tgOpen" type="button">登入</button>') : ''}${s.ck && canLogin ? (logged ? '<button class="btn sm ghost" data-a="code" type="button">重貼</button><button class="btn sm ghost" data-a="logout" type="button">登出</button>' : (s.codeOnly ? '<button class="btn sm" data-a="code" type="button">貼代碼</button>' : '<button class="btn sm" data-a="login" type="button">登入</button><button class="btn sm ghost" data-a="code" type="button">貼代碼</button>')) : ''}</span></div>
       ${s.tg && tgOpen && has('tgInfo') && tgS.state !== 'ready' ? tgBox() : ''}${s.tg && tgS.state === 'ready' ? `<div class="mut small" style="padding:0 4px">已登入 Telegram${tgS.me ? '：' + esc(tgS.me) : ''}</div>` : ''}
-      ${codeFor === i ? `<div class="codebox" data-i="${i}"><span class="mut small">${s.ck === 'instagram' ? '電腦 Chrome 登入 IG → 按 F12 → Application（應用程式）→ 左邊 Cookies → https://www.instagram.com，找到下面三個名稱，各複製 Value 貼進去（三個都要）。' : CK_CODE[s.ck] ? `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Application（應用程式）→ 左邊 Cookies → 找到 <b>${CK_CODE[s.ck]}</b>，複製它的 Value 貼到這裡。也可以貼整串「名稱=值; 名稱=值」。` : `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Network → 點任一個請求 → 把 Cookie 那一整串貼到這裡（名稱=值; 名稱=值）。`}</span>
+      ${codeFor === i ? `<div class="codebox" data-i="${i}"><span class="mut small">${s.ck === 'instagram' ? '⚠ 建議用小號，主帳號不要貼（App 會先不登入，抓不到才用；一小時最多 30 次）。電腦 Chrome 登入 IG → 按 F12 → Application（應用程式）→ 左邊 Cookies → https://www.instagram.com，找到下面三個名稱，各複製 Value 貼進去（三個都要）。' : CK_CODE[s.ck] ? `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Application（應用程式）→ 左邊 Cookies → 找到 <b>${CK_CODE[s.ck]}</b>，複製它的 Value 貼到這裡。也可以貼整串「名稱=值; 名稱=值」。` : `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Network → 點任一個請求 → 把 Cookie 那一整串貼到這裡（名稱=值; 名稱=值）。`}</span>
         ${s.ck === 'instagram' ? IG_CK.map(([k, t]) => `<label class="ckf"><b>${k}</b><small>${t}</small><input id="ck_${k}" type="text" autocomplete="off" spellcheck="false" placeholder="貼上 ${k} 的 Value"></label>`).join('') : `<input id="codeIn" type="text" autocomplete="off" spellcheck="false" placeholder="${CK_CODE[s.ck] ? '貼上 ' + CK_CODE[s.ck] + ' 的值' : '貼上整串 Cookie'}">`}
         <div class="row"><button class="btn sm primary" data-a="codeSave" type="button">儲存</button><button class="btn sm ghost" data-a="codeNo" type="button">取消</button></div></div>` : ''}`;
   }).join('');
@@ -1487,7 +1488,7 @@ function saveCode(s, text) {
   else if (n && text) pairs = [[n, text]];
   if (!pairs.length) { toast('看不懂貼上的內容'); return false; }
   const exp = Math.floor(Date.now() / 1000) + 365 * 86400;
-  if (s.ck === 'instagram') { LS('igBlock', 0); setTimeout(pump, 30e3); }   // 重貼 IG 登入：解除暫停（30 秒後才開始）
+  if (s.ck === 'instagram') { LS('igBlock', 0); setTimeout(pump, 30e3); setTimeout(() => toast('已存好。App 還是先不登入，抓不到才用這個帳號；一小時最多 30 次、一天 150 次', 5000), 1200); }   // 重貼 IG 登入：解除暫停（30 秒後才開始）
   return !!call('saveCookies', s.ck, '# Netscape HTTP Cookie File\n' + pairs.map(([k, v]) => `${d}\tTRUE\t/\tTRUE\t${exp}\t${k}\t${v}`).join('\n') + '\n');
 }
 $('#bCkImport').onclick = () => { call('pickFile', 'text/*', 'cookie:' + $('#ckSite').value); };
