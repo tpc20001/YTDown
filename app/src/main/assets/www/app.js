@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.119';
+const UI_VER = 'YTD_UI_V0.1.120';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,14 +36,14 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.119（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.120（12/6 不登入優先＋保護帳號）', [
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則。限時動態、更多貼文才要小號',
     '不連續猛問：每個網站兩次之間都隔幾秒、一小時有上限；網站一說太頻繁就整個網站暫停，時間到自己繼續。重試、預覽、搜尋、播放清單每一支都照這個間隔',
     'IG 不登入也有上限：一小時 60 次、一天 300 次。IG 用登入（小號）更嚴：一小時 30 次、一天 150 次；IG 一說太頻繁或起疑（要驗證、疑似自動化）就停止用登入，太頻繁時連不登入的也一起停',
     '帳號、頻道、播放清單網址不自動下載（一次會抓很多支），放進網址框讓你自己按',
-    '看得到狀態：「平台」頁最上面有「安全狀態」，有網站暫停時「平台」分頁亮橘點；下載清單顯示「⏳ 約幾秒後開始」；要登入的失敗有「設定登入」鈕；設定頁有「保護你的帳號」說明',
+    '看得到狀態：「平台」頁最上面有「安全狀態」（含最近 7 天被哪個網站擋過），有網站暫停時「平台」分頁亮橘點；下載清單顯示「⏳ 約幾秒後開始」；要登入的失敗有「設定登入」鈕；設定頁有「保護你的帳號」說明',
     '晚上更舒服：失敗改成暗紅細條；播放器小工具列移到左下角、變小',
     '修正：IG 限時動態貼了小號也抓不到；IG 圖片網址過期時按重試會重新抓；版本號 0.1.99 之後比較正確']],
   ['YTD_V0.1.26（外殼）／YTD_UI_V0.1.85（IG 不登入）', [
@@ -182,7 +182,7 @@ function igReadyAt() {                                    // 最快什麼時候�
   const h = igHits(), d = igHitsDay(), quota = Math.max(h.length >= IG_HOUR ? h[0] + 3600e3 : 0, d.length >= IG_DAY ? d[0] + 86400e3 : 0);
   return Math.max(igBlockAt(), quota, igLast + IG_GAP);
 }
-function igBlock(ms, why) { LS('igBlock', Date.now() + ms); LS('igWhy', why); toast(why, 6000); }
+function igBlock(ms, why) { safeLog('Instagram（用登入）', why.split('：')[0]); LS('igBlock', Date.now() + ms); LS('igWhy', why); toast(why, 6000); }
 const igCoolMsg = () => {   // 不登入那條也停了才算「IG 暫停中」（用登入被停、不登入還能抓時，照常排隊）
   const now = Date.now(), pub = LS('igPubBlock') || 0, acc = igOn() ? igBlockAt() : 0;
   if (pub <= now) return '';
@@ -247,7 +247,7 @@ const igPubMemo = {};
 const igPubDay = () => (LS('igPubHits') || []).filter(t => Date.now() - t < 86400e3);   // 不登入：一天最多 300 次
 const igPubHits = () => igPubDay().filter(t => Date.now() - t < 3600e3);
 let igPubLast = 0;
-function igPubCool() { LS('igPubBlock', Date.now() + 30 * 60e3); toast('IG 暫時擋這台手機的網路：IG 先暫停 30 分鐘，會自己繼續（跟帳號無關）', 6000); }
+function igPubCool() { safeLog('Instagram（不登入）', '擋這台手機的網路，暫停 30 分鐘'); LS('igPubBlock', Date.now() + 30 * 60e3); toast('IG 暫時擋這台手機的網路：IG 先暫停 30 分鐘，會自己繼續（跟帳號無關）', 6000); }
 const igPubReadyAt = () => { const h = igPubHits(), d = igPubDay(); return Math.max(LS('igPubBlock') || 0, h.length >= 60 ? h[0] + 3600e3 : 0, d.length >= 300 ? d[0] + 86400e3 : 0, igPubLast + 6e3); };
 async function igPubGate() {
   const w = igPubReadyAt() - Date.now(); if (w > 5 * 60e3) throw new Error('IG_COOL'); if (w > 0) await sleep(w + Math.random() * 6e3);
@@ -861,7 +861,8 @@ const gHits = s => (gGet('gHits')[s] || []).filter(t => Date.now() - t < 3600e3)
 function gateAt(s) { const [gap, cap] = gcfg(s); if (!gap) return 0; const h = gHits(s); return Math.max(gGet('gBlock')[s] || 0, gGet('gNext')[s] || 0, h.length >= cap ? h[0] + 3600e3 : 0); }
 function gateHit(s) { const [gap] = gcfg(s); if (!gap) return; const now = Date.now();
   LS('gHits', Object.assign(gGet('gHits'), { [s]: [...gHits(s), now] })); LS('gNext', Object.assign(gGet('gNext'), { [s]: now + gap * 1e3 * (1 + Math.random() * 0.6) })); }
-function gateCool(s) { const m = gcfg(s)[2] || 15; LS('gBlock', Object.assign(gGet('gBlock'), { [s]: Date.now() + m * 60e3 })); toast(`${s} 說太頻繁了：${s} 先暫停 ${m} 分鐘，時間到自己繼續`, 6000); }
+function safeLog(site, why) { LS('safeLog', [{ t: Date.now(), site, why }, ...(LS('safeLog') || [])].slice(0, 20)); }   // 被網站擋的紀錄（安全狀態裡看得到）
+function gateCool(s) { safeLog(s, '說太頻繁，暫停 ' + (gcfg(s)[2] || 15) + ' 分鐘'); const m = gcfg(s)[2] || 15; LS('gBlock', Object.assign(gGet('gBlock'), { [s]: Date.now() + m * 60e3 })); toast(`${s} 說太頻繁了：${s} 先暫停 ${m} 分鐘，時間到自己繼續`, 6000); }
 const gateMsg = s => { const t = gGet('gBlock')[s] || 0; return t > Date.now() ? `${s} 暫停中，${fmtTime(t)} 後自動繼續` : ''; };
 function gWake() { clearTimeout(gWake.t); const ts = Q.filter(j => j.state === 'wait').map(j => gateAt(j.site)).filter(t => t > Date.now()); if (ts.length) gWake.t = setTimeout(pump, Math.min(Math.min(...ts) - Date.now() + 500, 30 * 60e3)); }
 const RATE_RE = /HTTP Error 429|Too Many Requests|rate.?limit|Please wait a few|try again later|confirm you.?re not a bot|captcha|請求過於頻繁|操作太频繁|频繁/i;
@@ -1446,7 +1447,9 @@ function drawSafe() {   // 每個網站：這一小時問了幾次／上限、�
   const ph = igPubHits().length, pb = LS('igPubBlock') || 0; if (ph || pb > Date.now()) row(`Instagram（不登入，今天 ${igPubDay().length}／300）`, ph, 60, pb, 'igpub');
   if (igOn()) { const ah = igHits().length, ab = igBlockAt(); row(`Instagram（用登入，今天 ${igHitsDay().length}／${IG_DAY}）`, ah, IG_HOUR, ab, 'igacc'); }
   Object.keys(Object.assign({}, gGet('gHits'), gGet('gBlock'))).forEach(k => { const n = gHits(k).length, b = gGet('gBlock')[k] || 0; if (n || b > Date.now()) row(k, n, gcfg(k)[1], b, k); });
-  el.innerHTML = rows.join('') || '<p class="mut small" style="padding:4px 14px 12px">最近一小時都很安靜，沒有網站被問太多次。</p>';
+  const L = (LS('safeLog') || []).filter(x => Date.now() - x.t < 7 * 86400e3).slice(0, 5);
+  el.innerHTML = (rows.join('') || '<p class="mut small" style="padding:4px 14px 12px">最近一小時都很安靜，沒有網站被問太多次。</p>')
+    + (L.length ? `<div class="item col"><span class="mut small">最近被擋過（7 天內）</span>${L.map(x => `<span class="small">${fmtTime(x.t)} · ${esc(x.site)}：${esc(x.why)}</span>`).join('')}</div>` : '');
 }
 $('#safeList').addEventListener('click', e => { const b = e.target.closest('[data-unblock]'); if (!b) return; const k = b.dataset.unblock;
   if (k === 'igpub') LS('igPubBlock', 0); else if (k === 'igacc') LS('igBlock', 0); else LS('gBlock', Object.assign(gGet('gBlock'), { [k]: 0 }));
