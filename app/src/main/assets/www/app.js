@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.105';
+const UI_VER = 'YTD_UI_V0.1.106';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.105（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.106（不登入優先＋所有平台都不猛問）', [
+    '修正：IG 限時動態就算貼了小號也抓不到；現在有登入會用登入抓，沒登入會直接說要登入（不會白白去問）',
     'IG 用登入被說太頻繁時，不登入那條也一起停 2 小時（同一台手機先完全不碰 IG）；排隊的等待說明更準',
     '搜尋影片也算一次、照同一個網站的間隔（YouTube 剛被說太頻繁時不會再去搜尋）',
     '下載整個播放清單時，每支之間隨機停 5～12 秒，不會一口氣連抓幾十支',
@@ -279,7 +280,7 @@ async function igPub(u) {
       igPubMemo[u] = { t: Date.now(), to: loc }; u = loc;
     }
   }
-  const k = igCode(u); if (!k || !k.code) throw new Error('IG_URL');
+  const k = igCode(u); if (k && k.pk) throw new Error('IG_STORY'); if (!k || !k.code) throw new Error('IG_URL');   // 限時動態沒有公開的資料，一定要登入
   const m0 = igPubMemo[k.code]; if (m0 && Date.now() - m0.t < 1800e3) return m0.d;
   let d = null;
   await igPubGate();
@@ -351,6 +352,7 @@ function friendly(m, site) {
   if (/TG_NODL/.test(m)) return '這個頻道不允許下載（頻道開了內容保護）。';
   if (/TG_ERR/.test(m)) return 'Telegram 回報錯誤：' + m.replace(/^.*TG_ERR\s*/, '').slice(0, 120);
   if (site === 'Telegram' && /沒有產生檔案|No video formats|Unsupported URL|No media/i.test(m)) return '這支影片太大，Telegram 網頁版沒有提供。到「平台」→ Telegram 登入你的帳號，就能下載。';
+  if (/IG_STORY/.test(m)) return '限時動態不登入看不到。要的話到「平台」→ Instagram 貼小號的代碼（主帳號不要用）。';
   if (/IG_URL/.test(m)) return '看不懂這個 IG 網址。請用貼文、Reels、限時動態或個人頁的連結。';
   if (/IG_NOUSER/.test(m)) return '找不到這個 IG 帳號，確認帳號名稱有沒有打對。';
   if (/IG_(NONE|HTTP)/.test(m)) return 'IG 不登入抓不到這則（可能是私人帳號、限時動態，或貼文被刪）。真的要的話，到「平台」→ Instagram 貼小號的代碼再試。' + (igDet ? `（IG 回應 ${igDet}）` : '');
@@ -545,8 +547,8 @@ function probe(u, k) {
   if (siteOf(u).k === 'Instagram' && has('http')) {
     const me = probeId, un = igUserOf(u);
     if (un) { info = { ok: true, url: u, profile: un, title: '@' + un + ' 的 IG', heights: [] }; drawPreview(); drawQual(); return; }
-    igPub(u).catch(e => igAccOk() && !/IG_COOL/.test(String(e.message)) ? igFetch(u) : Promise.reject(e)).then(d => { if (probeId !== me) return; info = { ok: true, url: u, title: d.title, uploader: d.user, thumb: d.thumb, heights: [], ig: d, k: 0 }; drawPreview(); drawQual(); })
-      .catch(e => { if (probeId !== me) return; if (!igAccOk() && !/IG_COOL/.test(String(e.message)) && has('probe')) { N.probe(probeId, u, probeSpec(u, k)); return; } info = /IG_COOL/.test(String(e.message)) ? { ok: true, url: u, title: 'IG 貼文（' + igCoolMsg() + '）', heights: [] } : { err: friendly(String(e.message || e)), url: u }; drawPreview(); drawQual(); });
+    igPub(u).catch(e => igAccOk() && !/IG_COOL|IG_URL/.test(String(e.message)) ? igFetch(u) : Promise.reject(e)).then(d => { if (probeId !== me) return; info = { ok: true, url: u, title: d.title, uploader: d.user, thumb: d.thumb, heights: [], ig: d, k: 0 }; drawPreview(); drawQual(); })
+      .catch(e => { if (probeId !== me) return; if (!igAccOk() && !/IG_COOL|IG_STORY/.test(String(e.message)) && has('probe')) { N.probe(probeId, u, probeSpec(u, k)); return; } info = /IG_COOL/.test(String(e.message)) ? { ok: true, url: u, title: 'IG 貼文（' + igCoolMsg() + '）', heights: [] } : { err: friendly(String(e.message || e)), url: u }; drawPreview(); drawQual(); });
     return;
   }
   if (!has('probe')) { info = null; drawPreview(); return; }
@@ -812,7 +814,7 @@ async function igStart(j) {
     if (!j.igWait) return; j.igWait = false;
     const m = String(e.message || e);
     if (/IG_COOL/.test(m)) { j.state = 'wait'; j.stage = ''; drawCard(j); saveQ(); setTimeout(pump, 1000); return; }   // 暫停中：回去排隊等，不算失敗
-    if (!igAccOk() && !j.noAnon && !/IG_URL|IG_COOL/.test(m)) { j.noAnon = true; igNext = Date.now() + 8e3 + Math.random() * 6e3; j.state = 'wait'; j.stage = '等一下改用另一種方式（不登入）…'; drawCard(j); saveQ(); igWake(); return; }   // 沒登入：隔幾秒再交給 yt-dlp（也不帶登入）
+    if (!igAccOk() && !j.noAnon && !/IG_URL|IG_COOL|IG_STORY/.test(m)) { j.noAnon = true; igNext = Date.now() + 8e3 + Math.random() * 6e3; j.state = 'wait'; j.stage = '等一下改用另一種方式（不登入）…'; drawCard(j); saveQ(); igWake(); return; }   // 沒登入：隔幾秒再交給 yt-dlp（也不帶登入）
     window.onDone(JSON.stringify({ id: j.pid, ok: false, msg: m }));
   }
 }
