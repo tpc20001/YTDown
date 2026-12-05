@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.104';
+const UI_VER = 'YTD_UI_V0.1.105';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.104（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.105（不登入優先＋所有平台都不猛問）', [
+    'IG 用登入被說太頻繁時，不登入那條也一起停 2 小時（同一台手機先完全不碰 IG）；排隊的等待說明更準',
     '搜尋影片也算一次、照同一個網站的間隔（YouTube 剛被說太頻繁時不會再去搜尋）',
     '下載整個播放清單時，每支之間隨機停 5～12 秒，不會一口氣連抓幾十支',
     'IG 排隊的等待時間算得更準（同時看不登入和用登入兩條的間隔），畫面顯示的秒數也跟著對',
@@ -198,7 +199,12 @@ function igReadyAt() {                                    // 最快什麼時候�
   return Math.max(igBlockAt(), quota, igLast + IG_GAP);
 }
 function igBlock(ms, why) { LS('igBlock', Date.now() + ms); LS('igWhy', why); toast(why, 6000); }
-const igCoolMsg = () => { const t = igOn() ? igBlockAt() : (LS('igPubBlock') || 0); return t > Date.now() ? (t - Date.now() > 86400e3 ? 'IG 已暫停：到「平台」→ Instagram 重貼三個值後才會繼續' : `IG 暫停中，${fmtTime(t)} 後自動繼續`) : ''; };
+const igCoolMsg = () => {   // 不登入那條也停了才算「IG 暫停中」（用登入被停、不登入還能抓時，照常排隊）
+  const now = Date.now(), pub = LS('igPubBlock') || 0, acc = igOn() ? igBlockAt() : 0;
+  if (pub <= now) return '';
+  const t = acc > now ? Math.min(pub, acc) : pub;
+  return `IG 暫停中，${fmtTime(t)} 後自動繼續（IG 暫時擋這台手機的網路，跟帳號無關）`;
+};
 async function igGate() {
   if (igBlockAt() > Date.now()) throw new Error('IG_COOL');
   const wait = igReadyAt() - Date.now(); if (wait > 0) { if (wait > 5 * 60e3) throw new Error('IG_COOL'); await sleep(wait + Math.random() * IG_JIT); }
@@ -211,7 +217,7 @@ async function igGet(path) {
   const r = await httpReq({ url: 'https://www.instagram.com/api/v1/' + path, cookies: 'instagram', headers: IG_HDR });
   try { return igCheck(r); } catch (e) {
     const m = String(e.message);
-    if (/IG_RATE/.test(m)) igBlock(IG_COOL, 'IG 說太頻繁了：IG 下載先全部暫停 2 小時，時間到會自己繼續');
+    if (/IG_RATE/.test(m)) { igBlock(IG_COOL, 'IG 說太頻繁了：IG 下載先全部暫停 2 小時，時間到會自己繼續'); LS('igPubBlock', Math.max(LS('igPubBlock') || 0, Date.now() + IG_COOL)); }   // 不登入那條也一起停，同一台手機不要再去問
     else if (/IG_VERIFY/.test(m)) igBlock(3650 * 86400e3, 'IG 對這個帳號起疑了（要求驗證或警告）：用登入的 IG 全部停止。不登入的公開貼文照常。要繼續請先用 IG App 處理，或換小號重貼');
     else if (/IG_LOGIN/.test(m)) igBlock(3650 * 86400e3, 'IG 不認登入資料：IG 下載先全部暫停，到「平台」重貼三個值才會繼續');
     throw e;
@@ -1266,7 +1272,7 @@ function act(j, a) {
   if (a === 'cancel') { j.stop = 1; if (j.state === 'wait' || j.igWait) { j.igWait = false; j.state = 'cancel'; j.msg = '已取消'; drawCard(j); saveQ(); } else call('cancel', j.pid); }
   else if (a === 'open') playF(j.files, j.title, j.id === stg.id ? stg.idx : 0);
   else if (a === 'share') shareF(f);
-  else if (a === 'retry') { j.noAnon = false; j.rl = 0; if (j.site === 'Instagram' && igCoolMsg()) toast(igCoolMsg() + '，會自己排隊等', 3500); j.noApi = false; j.noHd = false; j.noTg = false; j.noFast = false; j.k = 0; j.stop = 0; j.state = 'wait'; j.msg = ''; drawCard(j); pump(); saveQ(); }
+  else if (a === 'retry') { j.noAnon = false; j.rl = 0; if (j.site === 'Instagram' && igCoolMsg()) toast(igCoolMsg() + '，會自己排隊等', 3500); j.noHd = false; j.noTg = false; j.noFast = false; j.k = 0; j.stop = 0; j.state = 'wait'; j.msg = ''; drawCard(j); pump(); saveQ(); }
   else if (a === 'detail') toast(String(j.raw || j.msg).slice(-300), 7000);
   else if (a === 'sites') page('sites');
   else if (a === 'x') { const i = Q.indexOf(j); if (i >= 0) Q.splice(i, 1); drawStage(); counts(); saveQ(); }
