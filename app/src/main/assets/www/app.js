@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.85';
+const UI_VER = 'YTD_UI_V0.1.87';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,6 +36,12 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
+  ['YTD_UI_V0.1.87（不登入優先＋所有平台都不猛問）', [
+    'IG 改成跟 Repost 類 App 一樣：先用 IG 公開的嵌入頁抓，完全不帶你的登入。公開貼文的照片、多張、影片都可以；限時動態、看整個帳號才要登入（建議小號）',
+    '所有平台都先不登入：TikTok、YouTube、FB、X、抖音、小紅書、微博第一次一律不帶登入，真的抓不到（私人、年齡限制）才用登入再試一次。Bilibili 不登入畫質會變差，照舊帶',
+    '所有平台都有「禮貌閘門」：同一個網站每次之間隔幾秒（TikTok 8 秒、YouTube 4 秒…）、一小時有上限；網站一說太頻繁就整個網站暫停 15～60 分鐘，時間到自己繼續',
+    '換方式重試、改用登入再試，都回去排隊照間隔，不再馬上連續問；預覽也算一次',
+    'TikTok、FB 等嚴格的網站不再為了標題縮圖多問一次；yt-dlp 內部每個請求之間也停 1 秒']],
   ['YTD_V0.1.26（外殼）／YTD_UI_V0.1.85（IG 不登入）', [
     'IG 沒登入也能下載公開貼文的影片（不會用到你的帳號）',
     'IG 按「登出」會把 IG 的登入、App 內逛 IG 網頁留下的登入、IG 的暫停和次數紀錄全部清掉；Telegram 等其他平台不動',
@@ -76,7 +82,7 @@ const SITES = [
   { k: 'Bilibili', ab: 'B站', re: /(^|\.)(bilibili\.com|b23\.tv|bilibili\.tv)$/, home: 'https://m.bilibili.com', lv: 'g', note: '一般影片可以；登入後才有 1080P 以上，大會員內容要大會員帳號。', ck: 'bilibili', login: 'https://passport.bilibili.com/h5-app/passport/login', dom: 'bilibili.com,www.bilibili.com,m.bilibili.com,passport.bilibili.com', search: 'bilisearch' },
   { k: '抖音', ab: '抖音', re: /(^|\.)(douyin\.com|iesdouyin\.com)$/, home: 'https://www.douyin.com', lv: 'y', note: '常改版失效，失敗先更新核心；登入後比較穩。', ck: 'douyin', login: 'https://www.douyin.com', dom: 'douyin.com,www.douyin.com,iesdouyin.com' },
   { k: 'X', ab: 'X', re: /(^|\.)(x\.com|twitter\.com)$/, home: 'https://x.com', lv: 'g', note: '公開貼文可以；敏感內容要登入。', ck: 'x', login: 'https://x.com/i/flow/login', dom: 'x.com,twitter.com' },
-  { k: 'Instagram', ab: 'IG', re: /(^|\.)(instagram\.com|instagr\.am)$/, home: 'https://www.instagram.com', lv: 'g', note: '不登入也能抓公開貼文的影片。要照片、多張、限時動態、看帳號才需要「貼代碼」（sessionid、csrftoken、ds_user_id），但會用到你的帳號，IG 可能警告；為了保護帳號會抓得比較慢。', codeOnly: true, ck: 'instagram', login: 'https://www.instagram.com/accounts/login/', dom: 'instagram.com,www.instagram.com' },
+  { k: 'Instagram', ab: 'IG', re: /(^|\.)(instagram\.com|instagr\.am)$/, home: 'https://www.instagram.com', lv: 'g', note: '不用登入：公開貼文的照片、多張、影片都直接抓（跟 Repost 類 App 一樣，不碰你的帳號）。只有限時動態、看整個帳號才要「貼代碼」，建議用小號。', codeOnly: true, ck: 'instagram', login: 'https://www.instagram.com/accounts/login/', dom: 'instagram.com,www.instagram.com' },
   { k: 'Facebook', ab: 'FB', re: /(^|\.)(facebook\.com|fb\.watch)$/, home: 'https://m.facebook.com', lv: 'y', note: '公開影片、Reels 可以；社團、私人的要用「貼代碼」。', codeOnly: true, ck: 'facebook', login: 'https://m.facebook.com/login', dom: 'facebook.com,www.facebook.com,m.facebook.com' },
   { k: '小紅書', ab: '小紅書', re: /(^|\.)(xiaohongshu\.com|xhslink\.com)$/, home: 'https://www.xiaohongshu.com', lv: 'y', note: '影片筆記可以，時好時壞。', ck: 'xiaohongshu', login: 'https://www.xiaohongshu.com', dom: 'xiaohongshu.com,www.xiaohongshu.com' },
   { k: '微博', ab: '微博', re: /(^|\.)(weibo\.com|weibo\.cn)$/, home: 'https://m.weibo.cn', lv: 'y', note: '部分影片要登入。', ck: 'weibo', login: 'https://passport.weibo.com/sso/signin', dom: 'weibo.com,www.weibo.com,m.weibo.cn,weibo.cn,passport.weibo.com' },
@@ -172,7 +178,7 @@ function igReadyAt() {                                    // 最快什麼時候�
   return Math.max(igBlockAt(), quota, igLast + IG_GAP);
 }
 function igBlock(ms, why) { LS('igBlock', Date.now() + ms); LS('igWhy', why); toast(why, 6000); }
-const igCoolMsg = () => { const t = igBlockAt(); return t > Date.now() ? (t - Date.now() > 86400e3 ? 'IG 已暫停：到「平台」→ Instagram 重貼三個值後才會繼續' : `IG 暫停中，${fmtTime(t)} 後自動繼續`) : ''; };
+const igCoolMsg = () => { const t = igOn() ? igBlockAt() : (LS('igPubBlock') || 0); return t > Date.now() ? (t - Date.now() > 86400e3 ? 'IG 已暫停：到「平台」→ Instagram 重貼三個值後才會繼續' : `IG 暫停中，${fmtTime(t)} 後自動繼續`) : ''; };
 async function igGate() {
   if (igBlockAt() > Date.now()) throw new Error('IG_COOL');
   const wait = igReadyAt() - Date.now(); if (wait > 0) { if (wait > 5 * 60e3) throw new Error('IG_COOL'); await sleep(wait + Math.random() * IG_JIT); }
@@ -197,6 +203,48 @@ function igCheck(r) {
   let j; try { j = JSON.parse(r.body); } catch (e) { throw new Error((r.status === 429 ? 'IG_RATE' : (r.status === 401 || r.status === 403 || /login|<html/i.test(r.body || '')) ? 'IG_LOGIN' : 'IG_HTTP') + det(r.body)); }
   if (j.status === 'fail' || j.require_login) throw new Error(((r.status === 429 || /wait|few minutes/i.test(j.message || '')) ? 'IG_RATE' : (j.require_login || /login|checkpoint/i.test(j.message || '')) ? 'IG_LOGIN' : 'IG_NONE') + det(j.message || (j.require_login ? 'require_login' : '')));
   return j;
+}
+// ---- IG 不用帳號（跟 Repost 這類 App 一樣）：問 IG 公開的貼文資料，完全不帶你的登入，帳號不會被盯上
+//  1. 公開 GraphQL（網頁版沒登入時看貼文用的同一個）  2. 嵌入頁（別的網站嵌 IG 貼文用的）  都不行才交給 yt-dlp（也不帶登入）
+const IG_PUB_HDR = { 'X-IG-App-ID': '936619743392459', 'X-Requested-With': 'XMLHttpRequest', 'Referer': 'https://www.instagram.com/' };
+function igParseV1(m) {          // 公開資料的格式（GraphImage／GraphVideo／GraphSidecar）
+  const user = (m.owner && m.owner.username) || '', cap = (((m.edge_media_to_caption || {}).edges || [])[0] || { node: {} }).node.text || '';
+  const kids = m.edge_sidecar_to_children && m.edge_sidecar_to_children.edges && m.edge_sidecar_to_children.edges.length ? m.edge_sidecar_to_children.edges.map(e => e.node) : [m];
+  const big = n => ((n.display_resources || []).slice().sort((a, b) => (b.config_width || 0) - (a.config_width || 0))[0] || {}).src || n.display_url;
+  const code = m.shortcode || '';
+  const items = kids.map((n, i) => { const v = n.is_video && n.video_url, u = v || big(n); if (!u) return null;
+    return { url: u, video: !!v, name: `${user || 'ig'} ${code} ${String(i + 1).padStart(2, '0')}.${v ? 'mp4' : 'jpg'}` }; }).filter(Boolean);
+  if (!items.length) throw new Error('IG_NONE');
+  const c = cap.replace(/\s+/g, ' ').trim(), nv = items.filter(x => x.video).length, np = items.length - nv;
+  return { user, uid: String((m.owner && m.owner.id) || ''), cap: c, code, items, nv, np, t: (m.taken_at_timestamp || 0) * 1000, thumb: m.display_url || '', small: m.display_url || '',
+    title: c ? c.slice(0, 80) : `${user} 的貼文`, sum: [np ? np + ' 張照片' : '', nv ? nv + ' 部影片' : ''].filter(Boolean).join('、'), anon: true };
+}
+const igPubMemo = {};
+// 不用帳號的也要有禮貌：每次隔 6～12 秒、一小時最多 60 次；IG 一擋（429／要求登入）→ 這條暫停 30 分鐘
+const igPubHits = () => (LS('igPubHits') || []).filter(t => Date.now() - t < 3600e3);
+let igPubLast = 0;
+function igPubCool() { LS('igPubBlock', Date.now() + 30 * 60e3); toast('IG 暫時擋這台手機的網路：IG 先暫停 30 分鐘，會自己繼續（跟帳號無關）', 6000); }
+const igPubReadyAt = () => { const h = igPubHits(); return Math.max(LS('igPubBlock') || 0, h.length >= 60 ? h[0] + 3600e3 : 0, igPubLast + 6e3); };
+async function igPubGate() {
+  const w = igPubReadyAt() - Date.now(); if (w > 5 * 60e3) throw new Error('IG_COOL'); if (w > 0) await sleep(w + Math.random() * 6e3);
+  igPubLast = Date.now(); LS('igPubHits', [...igPubHits(), igPubLast]);
+}
+async function igPub(u) {
+  const k = igCode(u); if (!k || !k.code) throw new Error('IG_URL');
+  const m0 = igPubMemo[k.code]; if (m0 && Date.now() - m0.t < 1800e3) return m0.d;
+  let d = null;
+  await igPubGate();
+  if (!d) {
+    const r = await httpReq({ url: `https://www.instagram.com/p/${k.code}/embed/captioned/`, cookies: '', headers: { Referer: 'https://www.instagram.com/' } });
+    const h = r.body || '';
+    if (r.status === 429 || /^REDIRECT/.test(h) || (r.status >= 300 && r.status < 400)) { igPubCool(); throw new Error('IG_COOL'); }   // IG 開始擋這台手機的網路：先停
+    const cj = h.match(/"contextJSON":"((?:\\.|[^"\\])*)"/);
+    if (cj) { try { const ctx = JSON.parse(JSON.parse('"' + cj[1] + '"')); const m = (ctx.gql_data || ctx.context || {}).shortcode_media || (ctx.gql_data && ctx.gql_data.xdt_shortcode_media); if (m) d = igParseV1(m); } catch (e) {} }
+    if (!d) { const im = h.match(/class="EmbeddedMediaImage"[^>]*src="([^"]+)"/) || h.match(/<img[^>]+class="EmbeddedMediaImage"[^>]+src="([^"]+)"/);
+      if (im && !/"is_video":true|video_url/.test(h)) { const url = im[1].replace(/&amp;/g, '&'); d = { user: '', uid: '', cap: '', code: k.code, items: [{ url, video: false, name: `ig ${k.code} 01.jpg` }], nv: 0, np: 1, t: 0, thumb: url, small: url, title: 'IG 貼文', sum: '1 張照片', anon: true }; } }
+  }
+  if (!d) throw new Error('IG_NONE');
+  igPubMemo[k.code] = { t: Date.now(), d }; return d;
 }
 function igParse(it) {
   const user = (it.user && it.user.username) || '', cap = ((it.caption && it.caption.text) || '').replace(/\s+/g, ' ').trim();
@@ -234,7 +282,8 @@ function req(kind, fn) { const id = kind + (++reqSeq); pend[id] = fn; return id;
 function settle(id, v) { const f = pend[id]; if (f) { delete pend[id]; f(v); } }
 const igOn = () => { const c = jcall('cookieInfo', 'instagram'); return !!(c && c.has); };
 function igWipe() { call('clearCookies', 'instagram'); ['igUids', 'igHits', 'igBlock', 'igWhy'].forEach(k => LS(k, null)); for (const k in igMemo) delete igMemo[k]; }   // 只清 IG 的登入和紀錄，其他平台不動
-const cookieOk = key => { if (!key || !S.cookies) return false; const c = jcall('cookieInfo', key); return !!(c && c.has); };
+const cookieOk = key => { if (!key || key === 'instagram' || !S.cookies) return false;   // IG 的登入不交給 yt-dlp
+  const c = jcall('cookieInfo', key); return !!(c && c.has); };
 
 // 把 yt-dlp 的英文錯誤翻成白話
 function friendly(m, site) {
@@ -432,21 +481,23 @@ window.onBrowse = s => {
 };
 
 // ---- 解析
-function probeSpec(u, k) { const st = siteOf(u); return JSON.stringify({ args: [...(triesFor(u)[k] || []), ['--ignore-no-formats-error']], cookies: cookieOk(st.ck) ? st.ck : '' }); }
+function probeSpec(u, k) { const st = siteOf(u); return JSON.stringify({ args: [...(triesFor(u)[k] || []), ['--ignore-no-formats-error'], ['--sleep-requests', '1']], cookies: cookieOk(st.ck) && !LOGIN_LAST(st.k) ? st.ck : '' }); }
 function probe(u, k) {
   probeUrl = u; probeK = k; probeId = 'p' + Date.now();
   if (siteOf(u).k === 'Telegram' && has('tgJob') && tgReady()) { info = { ok: true, url: u, title: 'Telegram 貼文', heights: [], tg: true }; drawPreview(); drawQual(); return; }   // 走帳號下載，不用預覽
   info = { loading: true, url: u }; drawPreview(); drawQual();
   { const me = probeId; setTimeout(() => { if (probeId === me && info && info.loading) { info = { err: '解析超過 30 秒，先停下來了（網址可能不是影片）。還是可以直接按下載試試看', url: u }; drawPreview(); drawQual(); } }, 30000); }
-  if (siteOf(u).k === 'Instagram' && has('http') && igOn()) {
+  if (siteOf(u).k === 'Instagram' && has('http')) {
     const me = probeId, un = igUserOf(u);
     if (un) { info = { ok: true, url: u, profile: un, title: '@' + un + ' 的 IG', heights: [] }; drawPreview(); drawQual(); return; }
-    igFetch(u).then(d => { if (probeId !== me) return; info = { ok: true, url: u, title: d.title, uploader: d.user, thumb: d.thumb, heights: [], ig: d, k: 0 }; drawPreview(); drawQual(); })
-      .catch(e => { if (probeId !== me) return; info = /IG_COOL/.test(String(e.message)) ? { ok: true, url: u, title: 'IG 貼文（' + igCoolMsg() + '）', heights: [] } : { err: friendly(String(e.message || e)), url: u }; drawPreview(); drawQual(); });
+    igPub(u).catch(e => igOn() ? igFetch(u) : Promise.reject(e)).then(d => { if (probeId !== me) return; info = { ok: true, url: u, title: d.title, uploader: d.user, thumb: d.thumb, heights: [], ig: d, k: 0 }; drawPreview(); drawQual(); })
+      .catch(e => { if (probeId !== me) return; if (!igOn() && has('probe')) { N.probe(probeId, u, probeSpec(u, k)); return; } info = /IG_COOL/.test(String(e.message)) ? { ok: true, url: u, title: 'IG 貼文（' + igCoolMsg() + '）', heights: [] } : { err: friendly(String(e.message || e)), url: u }; drawPreview(); drawQual(); });
     return;
   }
   if (!has('probe')) { info = null; drawPreview(); return; }
-  N.probe(probeId, u, probeSpec(u, k));
+  const ps = siteOf(u).k, w = gateAt(ps) - Date.now(), me2 = probeId;   // 預覽也算一次，照同一個閘門
+  if (w > 20e3) { info = { err: (gateMsg(ps) || `${ps} 剛問過好幾次，先不預覽`) + '。直接按下載會自己排隊。', url: u }; drawPreview(); drawQual(); return; }
+  setTimeout(() => { if (probeId !== me2) return; gateHit(ps); N.probe(probeId, u, probeSpec(u, k)); }, Math.max(0, w));
 }
 window.onInfo = s => {
   const p = JSON.parse(s);
@@ -614,7 +665,7 @@ window.onShortcut = k => {
 // =====================================================================
 const Q = [];
 let seq = 0;
-const KEEP = ['id', 'pid', 'url', 'q', 'site', 'ab', 'title', 'thumb', 'playlist', 'subs', 'embed', 'sponsor', 'chapters', 'section', 'k', 'state', 'pct', 'files', 'msg', 't', 'took', 'res', 'uploader', 'bulk', 'uid', 'hdSrc', 'doneAt', 'grp', 'grpN', 'badSaved', 'revive'];
+const KEEP = ['id', 'pid', 'url', 'q', 'site', 'ab', 'title', 'thumb', 'playlist', 'subs', 'embed', 'sponsor', 'chapters', 'section', 'k', 'state', 'pct', 'files', 'msg', 't', 'took', 'res', 'uploader', 'bulk', 'uid', 'hdSrc', 'doneAt', 'grp', 'grpN', 'badSaved', 'revive', 'ck', 'rl', 'noAnon'];
 function saveQ() { LS('queue', Q.slice(0, 60).map(j => { const o = {}; KEEP.forEach(k => o[k] = j[k]); return o; })); }
 function enqueue(url, q, inf, x) {
   x = x || {};
@@ -626,7 +677,7 @@ function enqueue(url, q, inf, x) {
   j.uploader = inf && inf.ok ? (inf.uploader || '') : ''; j.uid = (inf && (inf.uid || (inf.ig && inf.ig.uid))) || ''; j.igData = (inf && inf.ig) || null; j.bulk = !!x.bulk; j.grp = x.grp || ''; j.grpN = x.grpN || 0;
   if (inf && inf.ok && inf.heights && inf.heights.length) j.res = resFor(q, inf.heights[0]);
   Q.unshift(j); drawCard(j); pump(); saveQ();
-  if (!(inf && inf.ok) && has('probe') && q !== 'thumb' && st.k !== 'Instagram' && !(st.k === 'Telegram' && tgReady())) N.probe('qi:' + j.id, url, probeSpec(url, 0));
+  if (!(inf && inf.ok) && has('probe') && q !== 'thumb' && gcfg(st.k)[3] > 1 && !['Instagram', 'Telegram'].includes(st.k) && Date.now() >= gateAt(st.k)) { gateHit(st.k); N.probe('qi:' + j.id, url, probeSpec(url, 0)); }   // 嚴格的網站不另外多問一次（標題等下載時就有）
 }
 const running = () => Q.filter(j => j.state === 'run').length;
 let netWait = false;
@@ -636,12 +687,12 @@ function pump() {
     netWait = !!(n.metered || !n.wifi);
     if (netWait && Q.some(j => j.state === 'wait')) { Q.filter(j => j.state === 'wait').forEach(drawCard); counts(); return; }
   } else netWait = false;
-  const CAP = { YouTube: 2, Telegram: 3 };      // 各平台同時最多幾個（YouTube 每個本身已經多線）
   for (const n of [...Q].reverse().filter(j => j.state === 'wait')) {
     if (running() >= S.conc) break;
-    if (CAP[n.site] && Q.filter(j => j.state === 'run' && j.site === n.site).length >= CAP[n.site]) continue;
+    if (Q.filter(j => j.state === 'run' && j.site === n.site).length >= gcfg(n.site)[3]) continue;
+    if (Date.now() < gateAt(n.site)) { gWake(); continue; }   // 這個網站剛問過或暫停中：等
     // IG 慢慢來：一次只抓一則，而且要等上一則結束後隔一下
-    if (n.site === 'Instagram' && (Date.now() < Math.max(igNext, n.igData ? igBlockAt() : igReadyAt()) || Q.some(j => j.state === 'run' && j.site === 'Instagram'))) { igWake(); continue; }
+    if (n.site === 'Instagram' && (Date.now() < Math.max(igNext, n.igData ? igBlockAt() : igOn() ? Math.min(igReadyAt(), igPubReadyAt()) : igPubReadyAt()) || Q.some(j => j.state === 'run' && j.site === 'Instagram'))) { igWake(); continue; }
     startJob(n);
   }
   counts();
@@ -682,6 +733,7 @@ function argsFor(j) {
 }
 function globalArgs() {
   const a = [];
+  a.push(['--sleep-requests', '1'], ['--retry-sleep', 'http:exp=2:30'], ['--extractor-retries', '1']);   // yt-dlp 自己每個請求之間也停一下；出錯重試會越等越久
   if (S.rate) a.push(['--limit-rate', S.rate.trim()]);
   if (S.proxy) a.push(['--proxy', S.proxy.trim()]);
   if (S.args) a.push(...splitArgs(S.args));
@@ -691,7 +743,7 @@ async function igStart(j) {
   runInit(j, '讀取 IG 貼文…'); j.igWait = true;
   drawCard(j); saveQ();
   try {
-    const d = j.igData || await igFetch(j.url);
+    const d = j.igData || await igPub(j.url).catch(e => { if (igOn() && !/IG_URL/.test(String(e.message))) return igFetch(j.url); throw e; });   // 先不用帳號；不行而且有貼登入才用帳號
     if (!j.igWait) return;                       // 等的時候被取消了
     j.igWait = false; j.stage = '';
     if (!j.title) j.title = d.title; if (!j.thumb) j.thumb = d.thumb; j.uploader = d.user || j.uploader; j.uid = d.uid || j.uid || ''; j.res = 0;
@@ -702,6 +754,7 @@ async function igStart(j) {
     if (!j.igWait) return; j.igWait = false;
     const m = String(e.message || e);
     if (/IG_COOL/.test(m)) { j.state = 'wait'; j.stage = ''; drawCard(j); saveQ(); setTimeout(pump, 1000); return; }   // 暫停中：回去排隊等，不算失敗
+    if (!igOn() && !j.noAnon && !/IG_URL|IG_COOL/.test(m)) { j.noAnon = true; startJob(j); return; }   // 沒登入：最後交給 yt-dlp（也不帶登入）
     window.onDone(JSON.stringify({ id: j.pid, ok: false, msg: m }));
   }
 }
@@ -746,15 +799,33 @@ function modeFor(j) {
   const h = +q, lim = h ? `[height<=${h}]` : '';
   return `f:bv*${lim}+ba/b${lim}/bv*+ba/b`;
 }
+// ---- 每個平台的「禮貌閘門」（跟其他下載器一樣：同一個網站不連續猛問、被擋就停）
+//  [兩次最少隔幾秒, 一小時最多幾次, 被說太頻繁暫停幾分鐘, 同時最多幾個]
+const GATE = { YouTube: [4, 90, 30, 2], TikTok: [8, 40, 30, 1], Facebook: [8, 30, 60, 1], X: [6, 40, 30, 1], '抖音': [8, 30, 30, 1], '小紅書': [10, 20, 60, 1], '微博': [6, 40, 30, 1], Bilibili: [3, 120, 15, 2], Telegram: [0, 0, 0, 3], Instagram: [0, 0, 0, 1] };
+const gcfg = s => GATE[s] || [3, 120, 15, 2];
+const gGet = k => LS(k) || {};
+const gHits = s => (gGet('gHits')[s] || []).filter(t => Date.now() - t < 3600e3);
+function gateAt(s) { const [gap, cap] = gcfg(s); if (!gap) return 0; const h = gHits(s); return Math.max(gGet('gBlock')[s] || 0, gGet('gNext')[s] || 0, h.length >= cap ? h[0] + 3600e3 : 0); }
+function gateHit(s) { const [gap] = gcfg(s); if (!gap) return; const now = Date.now();
+  LS('gHits', Object.assign(gGet('gHits'), { [s]: [...gHits(s), now] })); LS('gNext', Object.assign(gGet('gNext'), { [s]: now + gap * 1e3 * (1 + Math.random() * 0.6) })); }
+function gateCool(s) { const m = gcfg(s)[2] || 15; LS('gBlock', Object.assign(gGet('gBlock'), { [s]: Date.now() + m * 60e3 })); toast(`${s} 說太頻繁了：${s} 先暫停 ${m} 分鐘，時間到自己繼續`, 6000); }
+const gateMsg = s => { const t = gGet('gBlock')[s] || 0; return t > Date.now() ? `${s} 暫停中，${fmtTime(t)} 後自動繼續` : ''; };
+function gWake() { clearTimeout(gWake.t); const ts = Q.filter(j => j.state === 'wait').map(j => gateAt(j.site)).filter(t => t > Date.now()); if (ts.length) gWake.t = setTimeout(pump, Math.min(Math.min(...ts) - Date.now() + 500, 30 * 60e3)); }
+const RATE_RE = /HTTP Error 429|Too Many Requests|rate.?limit|Please wait a few|try again later|confirm you.?re not a bot|captcha|請求過於頻繁|操作太频繁|频繁/i;
+const LOGIN_RE = /log ?in|sign in|cookies|private|confirm your age|age.?restricted|members.?only|登入|登录/i;
+// 先不登入：這些網站第一次一律不帶你的登入，真的要登入（私人、年齡限制）才用（Bilibili／niconico 不登入畫質會變差，照舊帶）
+const LOGIN_LAST = s => !['Bilibili', 'niconico'].includes(s);
 function startJob(j) {
+  if (!['Telegram', 'Instagram'].includes(j.site)) gateHit(j.site);
   if (j.site === 'Telegram' && has('tgJob') && tgReady() && !j.noTg) { tgStartJob(j); return; }
   if (j.site === 'TikTok' && S.ttHd && has('fetchJob') && has('http') && !j.noHd && !['audio', 'mp3', 'thumb'].includes(j.q) && !j.section && !j.chapters) { ttStart(j); return; }
-  if (j.site === 'Instagram' && has('fetchJob') && igOn()) { igStart(j); return; }   // 有貼 IG 登入：走受保護的這條（不讓 yt-dlp 拿你的帳號另外去問）；沒登入：yt-dlp 不帶帳號抓公開貼文
+  if (j.site === 'Instagram' && has('fetchJob') && has('http') && !j.noAnon) { igStart(j); return; }   // IG：先用不碰帳號的公開資料（照片、多張、影片都可以）
   runInit(j, '準備中…');
   const st = siteOf(j.url);
   const spec = { id: j.pid, url: j.url, mode: modeFor(j), args: argsFor(j), sub: S.subdir ? j.site : '', playlist: j.playlist,
     tpl: (j.playlist ? '%(playlist_index|)s ' : '') + (TPL_STR[S.tpl] || TPL_STR.title), title: j.title, notify: S.notify,
-    ...saveTo(), cookies: cookieOk(st.ck) ? st.ck : '', aria2: !!(S.aria && !j.section && !j.chapters) };
+    ...saveTo(), cookies: cookieOk(st.ck) && (j.ck || !LOGIN_LAST(st.k)) ? st.ck : '',   // 先不登入；IG 永遠不交給 yt-dlp
+    aria2: !!(S.aria && !j.section && !j.chapters) };
   drawCard(j); saveQ();
   if (has('job')) N.job(JSON.stringify(spec));
   else setTimeout(() => window.onDone(JSON.stringify({ id: j.pid, ok: false, msg: '要在 App 裡才能下載' })), 300);
@@ -789,10 +860,13 @@ setInterval(() => {                                                          // 
 window.onDone = s => {
   const p = typeof s === 'string' ? JSON.parse(s) : s, j = byPid(p.id); if (!j) return;
   if (j.stuck && !p.ok) { p.msg = j.stuck; j.stuck = ''; }
-  if (!p.ok && j.fast && !j.noFast && !j.stop && p.msg !== '已取消' && !/Private|unavailable|removed|No space/i.test(p.msg || '')) { j.noFast = true; j.stage = '多線下載失敗，改回一般方式…'; startJob(j); return; }
-  if (!p.ok && j.hdSrc && !j.stop && p.msg !== '已取消') { j.hdSrc = false; j.noHd = true; startJob(j); return; }   // 高畫質來源抓失敗：改回原本方式
-  if (!p.ok && !j.stop && p.msg !== '已取消' && j.k + 1 < triesFor(j.url).length && !/Private|unavailable|removed|Unsupported|No space|login|cookies|資料夾/i.test(p.msg || '')) {
-    j.k++; j.stage = `換方式重試（${j.k + 1}/${triesFor(j.url).length}）…`; startJob(j); return;
+  const requeue = st => { j.state = 'wait'; j.stage = st; drawCard(j); saveQ(); pump(); };   // 重試也要排隊（照閘門的間隔），不馬上再問
+  if (!p.ok && !j.stop && RATE_RE.test(p.msg || '') && !j.rl) { j.rl = 1; gateCool(j.site); requeue(gateMsg(j.site)); return; }
+  if (!p.ok && !j.stop && p.msg !== '已取消' && !j.ck && LOGIN_RE.test(p.msg || '') && cookieOk(siteOf(j.url).ck) && LOGIN_LAST(j.site)) { j.ck = 1; requeue('不登入抓不到，改用登入再試一次…'); return; }
+  if (!p.ok && j.fast && !j.noFast && !j.stop && p.msg !== '已取消' && !/Private|unavailable|removed|No space/i.test(p.msg || '')) { j.noFast = true; requeue('多線下載失敗，等一下改回一般方式…'); return; }
+  if (!p.ok && j.hdSrc && !j.stop && p.msg !== '已取消') { j.hdSrc = false; j.noHd = true; requeue('等一下改用原本方式…'); return; }   // 高畫質來源抓失敗：改回原本方式
+  if (!p.ok && !j.stop && p.msg !== '已取消' && j.k + 1 < triesFor(j.url).length && !RATE_RE.test(p.msg || '') && !/Private|unavailable|removed|Unsupported|No space|login|cookies|資料夾/i.test(p.msg || '')) {
+    j.k++; requeue(`等一下換方式重試（${j.k + 1}/${triesFor(j.url).length}）…`); return;
   }
   j.state = p.ok ? 'ok' : (p.msg === '已取消' ? 'cancel' : 'bad');
   j.files = p.files || []; j.msg = p.ok ? '' : (p.msg === '已取消' ? '已取消' : friendly(p.msg, j.site)); j.raw = p.msg || '';
@@ -815,7 +889,7 @@ function trimDone() {
 }
 function stText(j, noPct) {
   if (j.state === 'run') return j.stage || [j.pct && !noPct ? j.pct.toFixed(1) + '%' : '', j.size, j.speed, j.eta ? '剩 ' + fmtEta(j.eta) : '', j.item ? '第 ' + j.item + ' 個' : ''].filter(Boolean).join(' · ');
-  if (j.state === 'wait') { const r = Math.round((igNext - Date.now()) / 1000); return netWait ? '等 Wi-Fi（設定裡開了只用 Wi-Fi）' : j.site === 'Instagram' && igCoolMsg() ? igCoolMsg() : (j.site === 'Instagram' && r > 6) ? `休息中，約 ${r >= 60 ? Math.ceil(r / 60) + ' 分鐘' : r + ' 秒'}後繼續（慢慢抓，保護你的 IG 帳號）` : '等前面的下載完'; }
+  if (j.state === 'wait') { const r = Math.round((igNext - Date.now()) / 1000), g = j.site !== 'Instagram' && Math.round((gateAt(j.site) - Date.now()) / 1000); if (!netWait && j.site !== 'Instagram' && gateMsg(j.site)) return gateMsg(j.site); if (!netWait && g > 3) return (j.stage ? j.stage + ' · ' : '') + `${j.site} 間隔中，約 ${g >= 60 ? Math.ceil(g / 60) + ' 分鐘' : g + ' 秒'}後開始（不連續猛問，避免被擋）`; return netWait ? '等 Wi-Fi（設定裡開了只用 Wi-Fi）' : j.site === 'Instagram' && igCoolMsg() ? igCoolMsg() : (j.site === 'Instagram' && r > 6) ? `休息中，約 ${r >= 60 ? Math.ceil(r / 60) + ' 分鐘' : r + ' 秒'}後繼續（慢慢抓，保護你的 IG 帳號）` : '等前面的下載完'; }
   if (j.state === 'ok') return '已存到 ' + (j.files[0] ? j.files[0].path : '') + (j.files.length > 1 ? `（共 ${j.files.length} 個檔）` : '') + (j.took ? ' · 花了 ' + fmtEta(j.took) : '');
   return j.msg;
 }
@@ -1136,7 +1210,7 @@ function act(j, a) {
   if (a === 'cancel') { j.stop = 1; if (j.state === 'wait' || j.igWait) { j.igWait = false; j.state = 'cancel'; j.msg = '已取消'; drawCard(j); saveQ(); } else call('cancel', j.pid); }
   else if (a === 'open') playF(j.files, j.title, j.id === stg.id ? stg.idx : 0);
   else if (a === 'share') shareF(f);
-  else if (a === 'retry') { if (j.site === 'Instagram' && igCoolMsg()) toast(igCoolMsg() + '，會自己排隊等', 3500); j.noApi = false; j.noHd = false; j.noTg = false; j.noFast = false; j.k = 0; j.stop = 0; j.state = 'wait'; j.msg = ''; drawCard(j); pump(); saveQ(); }
+  else if (a === 'retry') { j.noAnon = false; j.rl = 0; if (j.site === 'Instagram' && igCoolMsg()) toast(igCoolMsg() + '，會自己排隊等', 3500); j.noApi = false; j.noHd = false; j.noTg = false; j.noFast = false; j.k = 0; j.stop = 0; j.state = 'wait'; j.msg = ''; drawCard(j); pump(); saveQ(); }
   else if (a === 'detail') toast(String(j.raw || j.msg).slice(-300), 7000);
   else if (a === 'x') { const i = Q.indexOf(j); if (i >= 0) Q.splice(i, 1); drawStage(); counts(); saveQ(); }
 }
