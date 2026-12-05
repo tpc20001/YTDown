@@ -78,6 +78,16 @@ def player(pw):   # 真的影片：下載完自動播放、紀錄打開播放器
     p.ev("page('hist')"); p.wait(300); p.g.click('.tbtn'); p.wait(800)
     assert p.ev("!pEl.hidden && !pv.paused"), 'player'; assert not p.errors, p.errors; p.close()
 
+@test
+def clipboard(pw):   # 剪貼簿：影片網址直接下載；文章不理；同一則換追蹤碼不再處理
+    p = Page(pw, mock())
+    p.ev("S.conc=0; S.clip=true; __clip='看這篇 https://news.example.com/a'; onFocusWin()"); p.wait(800)
+    assert p.ev("Q.length") == 0, 'article'
+    p.ev("__clip='https://www.instagram.com/reel/XYZ/?igsh=aaa'; onFocusWin()"); p.wait(800)
+    assert p.ev("Q.length") == 1, 'video'
+    p.ev("__clip='https://www.instagram.com/reel/XYZ/?igsh=bbb'; onFocusWin()"); p.wait(800)
+    assert p.ev("Q.length") == 1, 'dup'; p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:
