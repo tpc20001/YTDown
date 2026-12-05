@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.101';
+const UI_VER = 'YTD_UI_V0.1.102';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.101（不登入優先＋所有平台都不猛問）', [
+  ['YTD_V0.1.28（外殼）／YTD_UI_V0.1.102（不登入優先＋所有平台都不猛問）', [
+    'IG 排隊的等待時間算得更準（同時看不登入和用登入兩條的間隔），畫面顯示的秒數也跟著對',
     'IG 不登入兩種方式都抓不到時，隔 8～14 秒才換最後一種，不會連著問',
     '版本號比較改成一段一段比（0.1.99 → 0.1.100 不會被當成舊版）',
     '晚上看更舒服：失敗時不再整條亮紅，改成暗紅細條、柔和的字；紀錄的「全部清空」改成灰色，不容易誤按',
@@ -736,7 +737,7 @@ function pump() {
     if (Q.filter(j => j.state === 'run' && j.site === n.site).length >= gcfg(n.site)[3]) continue;
     if (Date.now() < gateAt(n.site)) { gWake(); continue; }   // 這個網站剛問過或暫停中：等
     // IG 慢慢來：一次只抓一則，而且要等上一則結束後隔一下
-    if (n.site === 'Instagram' && (Date.now() < Math.max(igNext, n.igData ? igBlockAt() : igAccOk() ? Math.min(igReadyAt(), igPubReadyAt()) : igPubReadyAt()) || Q.some(j => j.state === 'run' && j.site === 'Instagram'))) { igWake(); continue; }
+    if (n.site === 'Instagram' && (Date.now() < (n.igData ? Math.max(igNext, igBlockAt()) : igNextAt()) || Q.some(j => j.state === 'run' && j.site === 'Instagram'))) { igWake(); continue; }
     startJob(n);
   }
   counts();
@@ -748,7 +749,8 @@ function igPace(j) {   // 每抓完一則 IG：隔 10～20 秒，每 10 則休�
   igNext = Date.now() + (j && j.igData ? 3e3 + Math.random() * 3e3 : left && igCount % 10 === 0 ? 300e3 + Math.random() * 300e3 : 10e3 + Math.random() * 10e3);
   igWake();
 }
-function igWake() { clearTimeout(igWake.t); const t = Math.max(igNext, igReadyAt()) - Date.now(); igWake.t = setTimeout(pump, Math.max(1000, Math.min(t + 500, 30 * 60e3))); }
+const igNextAt = () => Math.max(igNext, igAccOk() ? Math.min(igReadyAt(), igPubReadyAt()) : igPubReadyAt());
+function igWake() { clearTimeout(igWake.t); const t = igNextAt() - Date.now(); igWake.t = setTimeout(pump, Math.max(1000, Math.min(t + 500, 30 * 60e3))); }
 setInterval(() => { if (igNext > Date.now()) { const j = [...Q].reverse().find(x => x.state === 'wait' && x.site === 'Instagram'); if (j) drawCard(j); } }, 5000);
 setInterval(() => { if (netWait) pump(); }, 20000);
 
@@ -934,7 +936,7 @@ function trimDone() {
 }
 function stText(j, noPct) {
   if (j.state === 'run') return j.stage || [j.pct && !noPct ? j.pct.toFixed(1) + '%' : '', j.size, j.speed, j.eta ? '剩 ' + fmtEta(j.eta) : '', j.item ? '第 ' + j.item + ' 個' : ''].filter(Boolean).join(' · ');
-  if (j.state === 'wait') { const r = Math.round((igNext - Date.now()) / 1000), g = j.site !== 'Instagram' && Math.round((gateAt(j.site) - Date.now()) / 1000); if (!netWait && j.site !== 'Instagram' && gateMsg(j.site)) return gateMsg(j.site); if (!netWait && g > 3) return (j.stage ? j.stage + ' · ' : '') + `${j.site} 間隔中，約 ${g >= 60 ? Math.ceil(g / 60) + ' 分鐘' : g + ' 秒'}後開始（不連續猛問，避免被擋）`; return netWait ? '等 Wi-Fi（設定裡開了只用 Wi-Fi）' : j.site === 'Instagram' && igCoolMsg() ? igCoolMsg() : (j.site === 'Instagram' && r > 6) ? `休息中，約 ${r >= 60 ? Math.ceil(r / 60) + ' 分鐘' : r + ' 秒'}後繼續（慢慢抓，保護你的 IG 帳號）` : '等前面的下載完'; }
+  if (j.state === 'wait') { const r = Math.round(((j.site === 'Instagram' ? igNextAt() : igNext) - Date.now()) / 1000), g = j.site !== 'Instagram' && Math.round((gateAt(j.site) - Date.now()) / 1000); if (!netWait && j.site !== 'Instagram' && gateMsg(j.site)) return gateMsg(j.site); if (!netWait && g > 3) return (j.stage ? j.stage + ' · ' : '') + `${j.site} 間隔中，約 ${g >= 60 ? Math.ceil(g / 60) + ' 分鐘' : g + ' 秒'}後開始（不連續猛問，避免被擋）`; return netWait ? '等 Wi-Fi（設定裡開了只用 Wi-Fi）' : j.site === 'Instagram' && igCoolMsg() ? igCoolMsg() : (j.site === 'Instagram' && r > 6) ? `休息中，約 ${r >= 60 ? Math.ceil(r / 60) + ' 分鐘' : r + ' 秒'}後繼續（慢慢抓，保護你的 IG 帳號）` : '等前面的下載完'; }
   if (j.state === 'ok') return '已存到 ' + (j.files[0] ? j.files[0].path : '') + (j.files.length > 1 ? `（共 ${j.files.length} 個檔）` : '') + (j.took ? ' · 花了 ' + fmtEta(j.took) : '');
   return j.msg;
 }
