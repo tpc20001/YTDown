@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.152';
+const UI_VER = 'YTD_UI_V0.1.153';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,8 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.152（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.153（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
+    'IG 正在擋這台手機的網路時，小號也一起等，不會改用小號去問',
     'IG 帳號頁 15 分鐘內再打開同一個帳號，用剛剛讀到的，不再問 IG',
     '一次好幾個全部都在等的時候，總進度寫「排隊中／暫停中」，不再顯示大大的 0%',
     'IG 預覽也不動用小號（限時動態例外）',
@@ -219,7 +220,7 @@ const igCoolMsg = () => {   // 不登入那條也停了才算「IG 暫停中」�
   return `IG 暫停中，${fmtAt(t)}後自動繼續（IG 暫時擋這台手機的網路，跟帳號無關）`;
 };
 async function igGate() {
-  if (igBlockAt() > Date.now()) throw new Error('IG_COOL');
+  if (Math.max(igBlockAt(), LS('igPubBlock') || 0) > Date.now()) throw new Error('IG_COOL');   /* IG 擋這台手機時小號也不問 */
   const wait = igReadyAt() - Date.now(); if (wait > 0) { if (wait > 5 * 60e3) throw new Error('IG_COOL'); await sleep(wait + Math.random() * IG_JIT * SL()); }
   if (igBlockAt() > Date.now()) throw new Error('IG_COOL');
   igLast = Date.now(); LS('igHitsD', [...igHitsDay(), igLast]);
@@ -792,7 +793,7 @@ function igPace(j) {   // 每抓完一則 IG：隔 10～20 秒，每 10 則休�
   igNext = Date.now() + (j && j.igData ? 3e3 + Math.random() * 3e3 : left && igCount % 10 === 0 ? 300e3 + Math.random() * 300e3 : 10e3 + Math.random() * 10e3);
   igWake();
 }
-const igNextAt = j => Math.max(igNext, j && igAccOk() && (j.useAcc || /\/stories\//.test(j.url)) ? igReadyAt() : igPubReadyAt());   /* 小號是最後才用：一般看不登入那條什麼時候能問 */
+const igNextAt = j => Math.max(igNext, j && igAccOk() && (j.useAcc || /\/stories\//.test(j.url)) ? Math.max(igReadyAt(), LS('igPubBlock') || 0) : igPubReadyAt());   /* IG 正在擋這台手機時，小號也不去問 */   /* 小號是最後才用：一般看不登入那條什麼時候能問 */
 function igWake() { clearTimeout(igWake.t); const W = Q.filter(x => x.state === 'wait' && x.site === 'Instagram'), t = (W.length ? Math.min(...W.map(x => x.igData ? igNext : igNextAt(x))) : igNextAt()) - Date.now(); igWake.t = setTimeout(pump, Math.max(1000, Math.min(t + 500, 30 * 60e3))); }
 setInterval(() => { if (igNext > Date.now()) { const j = [...Q].reverse().find(x => x.state === 'wait' && x.site === 'Instagram'); if (j) drawCard(j); } }, 5000);
 setInterval(() => { if (netWait) pump(); }, 20000);
