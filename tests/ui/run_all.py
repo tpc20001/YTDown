@@ -198,7 +198,13 @@ def ig_profile_dl_no_extra(pw):   # IG 帳號頁（不登入）下載單張照�
     assert sum('web_profile_info' in u for u in urls) == 1 and sum('/p/S' in u for u in urls) == 0 and any('/p/CAR' in u for u in urls), urls; p.close()
 
 if __name__ == '__main__':
-    names = sys.argv[1:] or list(T); bad = 0
+    args = sys.argv[1:]
+    if args[:1] == ['-j']:   # python3 run_all.py -j：分兩半同時跑，快一倍
+        import subprocess; names = list(T); h = len(names) // 2
+        ps = [subprocess.Popen([sys.executable, __file__, *part], stdout=subprocess.PIPE, text=True) for part in (names[:h], names[h:])]
+        outs = [x.communicate()[0] for x in ps]; print(''.join(o.replace('全部通過\n', '') for o in outs).strip())
+        ok = all(x.returncode == 0 for x in ps); print('全部通過' if ok else '有失敗'); sys.exit(0 if ok else 1)
+    names = args or list(T); bad = 0
     with sync_playwright() as pw:
         for n in names:
             t0 = time.time()

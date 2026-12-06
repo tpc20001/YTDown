@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.143';
+const UI_VER = 'YTD_UI_V0.1.144';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.143（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.144（12/6 不登入優先＋保護帳號）', [
     'IG 帳號頁（不登入）選好要下載的：單張照片、有影片網址的直接下載，不用每則再問 IG 一次（12 則從 13 次變 1 次）；只有多張的才再讀',
     '一則最多自動重試 4 次（換方式、改用登入、網路不穩都算在內），之後就停下來顯示失敗，不會一直重問',
     '網路斷掉造成的失敗：不再換下載方式（以前會一直換方式重問），改成等 30／60／90 秒用同一方式再試',
@@ -770,7 +770,7 @@ function pump() {
     if (Q.filter(j => j.state === 'run' && j.site === n.site).length >= gcfg(n.site)[3]) continue;
     if (Date.now() < gateAt(n.site)) { gWake(); continue; }   // 這個網站剛問過或暫停中：等
     // IG 慢慢來：一次只抓一則，而且要等上一則結束後隔一下
-    if (n.site === 'Instagram' && (Date.now() < (n.igData ? Math.max(igNext, igBlockAt()) : igNextAt()) || Q.some(j => j.state === 'run' && j.site === 'Instagram'))) { igWake(); continue; }
+    if (n.site === 'Instagram' && (Date.now() < (n.igData ? Math.max(igNext, n.igData.anon ? LS('igPubBlock') || 0 : igBlockAt()) : igNextAt()) || Q.some(j => j.state === 'run' && j.site === 'Instagram'))) { igWake(); continue; }
     startJob(n);
   }
   counts();
