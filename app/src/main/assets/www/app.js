@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.144';
+const UI_VER = 'YTD_UI_V0.1.145';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.144（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.145（12/6 不登入優先＋保護帳號）', [
     'IG 帳號頁（不登入）選好要下載的：單張照片、有影片網址的直接下載，不用每則再問 IG 一次（12 則從 13 次變 1 次）；只有多張的才再讀',
     '一則最多自動重試 4 次（換方式、改用登入、網路不穩都算在內），之後就停下來顯示失敗，不會一直重問',
     '網路斷掉造成的失敗：不再換下載方式（以前會一直換方式重問），改成等 30／60／90 秒用同一方式再試',
@@ -63,7 +63,8 @@ const CHANGELOG = [
     '看得到狀態：「平台」頁最上面有「安全狀態」（含最近 7 天被哪個網站擋過），有網站暫停時「平台」分頁亮橘點；下載清單顯示「⏳ 約幾秒後開始」；要登入的失敗有「設定登入」鈕；設定頁有「保護你的帳號」說明',
     '排隊等間隔的時候也保持背景下載服務，App 在背景也會照時間繼續抓，不會停在那等你打開',
     '晚上更舒服：失敗改成暗紅細條；播放器小工具列移到左下角、變小',
-    '修正：IG 限時動態貼了小號也抓不到；IG 圖片網址過期時按重試會重新抓；版本號 0.1.99 之後比較正確']],
+    '修正：IG 限時動態貼了小號也抓不到；IG 圖片網址過期時按重試會重新抓；版本號 0.1.99 之後比較正確',
+    '「每一版改了什麼」一版改很多時先列 8 項，其他收起來']],
   ['YTD_V0.1.26（外殼）／YTD_UI_V0.1.85（IG 不登入）', [
     'IG 沒登入也能下載公開貼文的影片（不會用到你的帳號）',
     'IG 按「登出」會把 IG 的登入、App 內逛 IG 網頁留下的登入、IG 的暫停和次數紀錄全部清掉；Telegram 等其他平台不動',
@@ -1620,7 +1621,7 @@ function drawVer() {
   if (c) core = (c.ready ? (c.ytdlp || '已載入') : '沒載入：' + c.err) + (c.js === true ? '　JS 引擎 ✓' : c.js === false ? '　JS 引擎 ✗（YouTube 會失敗）' : '　JS 引擎 ✗（外殼太舊）');
   $('#coreVer').textContent = '目前版本：' + (core || '—') + (LS('coreAt') ? '　上次檢查 ' + fmtTime(LS('coreAt')) : '');
   $('#verAll').innerHTML = `外殼 ${esc(sh)}<br>畫面 ${esc(ui)}<br>下載核心 ${esc(core || '—')}${env.model ? `<br>手機 ${esc(env.model)}（Android SDK ${env.sdk}）` : ''}`;
-  const one = c2 => `<div><b>${esc(c2[0])}</b><ul>${c2[1].map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  const li = L => L.map(x => `<li>${esc(x)}</li>`).join(''), one = c2 => `<div><b>${esc(c2[0])}</b><ul>${li(c2[1].slice(0, 8))}</ul>${c2[1].length > 8 ? `<details><summary class="link small">再看 ${c2[1].length - 8} 項</summary><ul>${li(c2[1].slice(8))}</ul></details>` : ''}</div>`;   /* 一版改很多時先列 8 項 */
   $('#log').innerHTML = CHANGELOG.slice(0, 3).map(one).join('') + `<details><summary class="link">更早的版本</summary>${CHANGELOG.slice(3).map(one).join('')}</details>`;
 }
 $('#bCore').onclick = () => { if (!has('updateCoreCh')) return; $('#coreMsg').textContent = '更新中，可能要一兩分鐘…'; $('#bCore').disabled = true; call('updateCoreCh', S.channel); };
