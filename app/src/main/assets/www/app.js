@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.148';
+const UI_VER = 'YTD_UI_V0.1.149';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.148（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.149（12/6 不登入優先＋保護帳號）', [
+    'IG 預覽也不動用小號（限時動態例外）',
     'IG 嵌入頁回「請稍候」也算被擋：不登入那條馬上暫停，不再改用其他方式或小號去問',
     'IG 有貼小號時也更晚才用它：先試嵌入頁、再試 yt-dlp（都不登入），兩種都不行才用小號（限時動態例外）',
     '在背景排隊時，通知列會寫出下一個大約幾分鐘後開始、哪個網站暫停到幾點',
@@ -573,7 +574,7 @@ function probe(u, k) {
   if (siteOf(u).k === 'Instagram' && has('http')) {
     const me = probeId, un = igUserOf(u);
     if (un) { info = { ok: true, url: u, profile: un, title: '@' + un + ' 的 IG', heights: [] }; drawPreview(); drawQual(); return; }
-    igPub(u).catch(e => igAccOk() && !/IG_COOL|IG_URL/.test(String(e.message)) ? igFetch(u) : Promise.reject(e)).then(d => { if (probeId !== me) return; info = { ok: true, url: u, title: d.title, uploader: d.user, thumb: d.thumb, heights: [], ig: d, k: 0 }; drawPreview(); drawQual(); })
+    igPub(u).catch(e => igAccOk() && /IG_STORY/.test(String(e.message)) ? igFetch(u) : Promise.reject(e))   /* 預覽不動用小號（限時動態例外） */.then(d => { if (probeId !== me) return; info = { ok: true, url: u, title: d.title, uploader: d.user, thumb: d.thumb, heights: [], ig: d, k: 0 }; drawPreview(); drawQual(); })
       .catch(e => { if (probeId !== me) return; if (!/IG_COOL|IG_STORY|IG_URL/.test(String(e.message))) { info = { ok: true, url: u, title: 'IG 貼文（預覽讀不到；按下載會隔一下再用另一種方式試）', heights: [] }; drawPreview(); drawQual(); return; }   /* 預覽不再馬上用 yt-dlp 多問一次 */ info = /IG_COOL/.test(String(e.message)) ? { ok: true, url: u, title: 'IG 貼文（' + igCoolMsg() + '）', heights: [] } : { err: friendly(String(e.message || e)), url: u }; drawPreview(); drawQual(); });
     return;
   }
