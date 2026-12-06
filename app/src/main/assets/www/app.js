@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.141';
+const UI_VER = 'YTD_UI_V0.1.142';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.141（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.142（12/6 不登入優先＋保護帳號）', [
+    '一則最多自動重試 4 次（換方式、改用登入、網路不穩都算在內），之後就停下來顯示失敗，不會一直重問',
     '網路斷掉造成的失敗：不再換下載方式（以前會一直換方式重問），改成等 30／60／90 秒用同一方式再試',
     '自動下載（剪貼簿、分享）不再先解析一次才下載，每則只問網站一次；YouTube 縮圖直接算出來',
     '排隊等很久時寫成「約 2 小時 10 分」，並說明是到了每小時／今天的上限',
@@ -741,7 +742,7 @@ window.onShortcut = k => {
 // =====================================================================
 const Q = [];
 let seq = 0;
-const KEEP = ['id', 'pid', 'url', 'q', 'site', 'ab', 'title', 'thumb', 'playlist', 'subs', 'embed', 'sponsor', 'chapters', 'section', 'k', 'state', 'pct', 'files', 'msg', 't', 'took', 'res', 'uploader', 'bulk', 'uid', 'hdSrc', 'doneAt', 'grp', 'grpN', 'badSaved', 'revive', 'ck', 'rl', 'noAnon', 'lg', 'nt'];
+const KEEP = ['id', 'pid', 'url', 'q', 'site', 'ab', 'title', 'thumb', 'playlist', 'subs', 'embed', 'sponsor', 'chapters', 'section', 'k', 'state', 'pct', 'files', 'msg', 't', 'took', 'res', 'uploader', 'bulk', 'uid', 'hdSrc', 'doneAt', 'grp', 'grpN', 'badSaved', 'revive', 'ck', 'rl', 'noAnon', 'lg', 'nt', 'tr'];
 function saveQ() { LS('queue', Q.slice(0, 60).map(j => { const o = {}; KEEP.forEach(k => o[k] = j[k]); return o; })); }
 function enqueue(url, q, inf, x) {
   x = x || {};
@@ -945,16 +946,16 @@ setInterval(() => {                                                          // 
 window.onDone = s => {
   const p = typeof s === 'string' ? JSON.parse(s) : s, j = byPid(p.id); if (!j) return;
   if (j.stuck && !p.ok) { p.msg = j.stuck; j.stuck = ''; }
-  const requeue = st => requeueJob(j, st);
+  const more = (j.tr || 0) < 4, requeue = st => { j.tr = (j.tr || 0) + 1; requeueJob(j, st); };   /* 一則最多自動重試 4 次，不一直重問 */
   if (!p.ok && !j.stop && j.site === 'Instagram' && !j.igData && /HTTP Error 429|Too Many Requests|Please wait a few/i.test(p.msg || '')) igPubCool();   /* yt-dlp 抓 IG 被說太頻繁：IG 整條停 30 分鐘（這則照常顯示失敗，不再自動重問） */
-  if (!p.ok && !j.stop && j.site !== 'Instagram' && RATE_RE.test(p.msg || '') && !j.rl) { j.rl = 1; gateCool(j.site); requeue(gateMsg(j.site)); return; }
-  if (!p.ok && !j.stop && p.msg !== '已取消' && !j.ck && LOGIN_RE.test(p.msg || '') && cookieOk(siteOf(j.url).ck) && LOGIN_LAST(j.site)) { j.ck = 1; requeue('不登入抓不到，改用登入再試一次…'); return; }
-  if (!p.ok && !j.stop && p.msg !== '已取消' && (j.nt || 0) < 3 && /urlopen error|Network is unreachable|Temporary failure in name resolution|No address associated|Connection (reset|refused|aborted)|Read timed out|timed out|UnknownHost|SocketTimeout|ECONNRESET/i.test(p.msg || '')) {   /* 網路斷了：不換方式（不白白多問），等 30／60／90 秒同一方式再試 */
+  if (more && !p.ok && !j.stop && j.site !== 'Instagram' && RATE_RE.test(p.msg || '') && !j.rl) { j.rl = 1; gateCool(j.site); requeue(gateMsg(j.site)); return; }
+  if (more && !p.ok && !j.stop && p.msg !== '已取消' && !j.ck && LOGIN_RE.test(p.msg || '') && cookieOk(siteOf(j.url).ck) && LOGIN_LAST(j.site)) { j.ck = 1; requeue('不登入抓不到，改用登入再試一次…'); return; }
+  if (more && !p.ok && !j.stop && p.msg !== '已取消' && (j.nt || 0) < 3 && /urlopen error|Network is unreachable|Temporary failure in name resolution|No address associated|Connection (reset|refused|aborted)|Read timed out|timed out|UnknownHost|SocketTimeout|ECONNRESET/i.test(p.msg || '')) {   /* 網路斷了：不換方式（不白白多問），等 30／60／90 秒同一方式再試 */
     j.nt = (j.nt || 0) + 1; if (!['Telegram', 'Instagram'].includes(j.site)) LS('gNext', Object.assign(gGet('gNext'), { [j.site]: Math.max(gGet('gNext')[j.site] || 0, Date.now() + 30e3 * j.nt) })); else igNext = Math.max(igNext, Date.now() + 30e3 * j.nt);
     requeue('網路不穩，等一下再試…'); return; }
-  if (!p.ok && j.fast && !j.noFast && !j.stop && p.msg !== '已取消' && !/Private|unavailable|removed|No space/i.test(p.msg || '')) { j.noFast = true; requeue('多線下載失敗，等一下改回一般方式…'); return; }
-  if (!p.ok && j.hdSrc && !j.stop && p.msg !== '已取消') { j.hdSrc = false; j.noHd = true; requeue('等一下改用原本方式…'); return; }   // 高畫質來源抓失敗：改回原本方式
-  if (!p.ok && !j.stop && p.msg !== '已取消' && j.k + 1 < triesFor(j.url).length && !RATE_RE.test(p.msg || '') && !/Private|unavailable|removed|Unsupported|No space|login|cookies|資料夾/i.test(p.msg || '')) {
+  if (more && !p.ok && j.fast && !j.noFast && !j.stop && p.msg !== '已取消' && !/Private|unavailable|removed|No space/i.test(p.msg || '')) { j.noFast = true; requeue('多線下載失敗，等一下改回一般方式…'); return; }
+  if (more && !p.ok && j.hdSrc && !j.stop && p.msg !== '已取消') { j.hdSrc = false; j.noHd = true; requeue('等一下改用原本方式…'); return; }   // 高畫質來源抓失敗：改回原本方式
+  if (more && !p.ok && !j.stop && p.msg !== '已取消' && j.k + 1 < triesFor(j.url).length && !RATE_RE.test(p.msg || '') && !/Private|unavailable|removed|Unsupported|No space|login|cookies|資料夾/i.test(p.msg || '')) {
     j.k++; requeue(`等一下換方式重試（${j.k + 1}/${triesFor(j.url).length}）…`); return;
   }
   j.state = p.ok ? 'ok' : (p.msg === '已取消' ? 'cancel' : 'bad');
@@ -1309,7 +1310,7 @@ function act(j, a) {
   if (a === 'cancel') { j.stop = 1; if (j.state === 'wait' || j.igWait) { j.igWait = false; j.state = 'cancel'; j.msg = '已取消'; drawCard(j); saveQ(); } else call('cancel', j.pid); }
   else if (a === 'open') playF(j.files, j.title, j.id === stg.id ? stg.idx : 0);
   else if (a === 'share') shareF(f);
-  else if (a === 'retry') { j.noAnon = false; j.rl = 0; if (j.site === 'Instagram') j.igData = null; /* IG 圖片網址會過期：重試時重新抓 */ if (j.site === 'Instagram' && igCoolMsg()) toast(igCoolMsg() + '，會自己排隊等', 3500); j.noHd = false; j.noTg = false; j.noFast = false; j.k = 0; j.stop = 0; j.state = 'wait'; j.msg = ''; drawCard(j); pump(); saveQ(); }
+  else if (a === 'retry') { j.noAnon = false; j.rl = 0; j.tr = 0; j.nt = 0; if (j.site === 'Instagram') j.igData = null; /* IG 圖片網址會過期：重試時重新抓 */ if (j.site === 'Instagram' && igCoolMsg()) toast(igCoolMsg() + '，會自己排隊等', 3500); j.noHd = false; j.noTg = false; j.noFast = false; j.k = 0; j.stop = 0; j.state = 'wait'; j.msg = ''; drawCard(j); pump(); saveQ(); }
   else if (a === 'detail') toast(String(j.raw || j.msg).slice(-300), 7000);
   else if (a === 'sites') page('sites');
   else if (a === 'x') { const i = Q.indexOf(j); if (i >= 0) Q.splice(i, 1); drawStage(); counts(); saveQ(); }
