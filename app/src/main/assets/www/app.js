@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.159';
+const UI_VER = 'YTD_UI_V0.1.160';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.159（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.160（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
     '一次抓很多：同一個網站一小時內超過 10 則後，間隔自動拉長、平均分散（例如 TikTok 變成約 70 秒一則；IG 不登入約 48 秒、小號約 96 秒），不會一口氣衝到上限',
     'IG 嵌入頁的文字說明也讀得到：當標題、可以複製；TikTok（高畫質來源）的文字說明也能複製',
@@ -1513,7 +1513,7 @@ $('#bHClrYes').onclick = () => { LS('hist', []); $('#hClrAsk').hidden = true; dr
 function drawSafe() {   // 每個網站：這一小時問了幾次／上限、暫停到幾點
   const el = $('#safeList'); if (!el) return;
   const rows = [];
-  const row = (k, n, cap, blk, key) => rows.push(`<div class="item"><span>${esc(k)}<small>${blk > Date.now() ? `<b style="color:var(--warn,#f5a524)">${blk - Date.now() > 30 * 86400e3 ? '已停用：照「平台 → Instagram」說明處理後按「重貼」' : `暫停中，${fmtAt(blk)}後自動繼續`}</b>` : `這一小時問了 ${n}／${cap} 次`}</small></span>${blk > Date.now() && blk - Date.now() < 30 * 86400e3 ? `<button class="btn sm ghost" data-unblock="${esc(key)}" type="button">提早繼續</button>` : ''}</div>`);
+  const row = (k, n, cap, blk, key) => rows.push(`<div class="item"><span>${esc(k)}<small>${blk > Date.now() ? `<b style="color:var(--warn,#f5a524)">${blk - Date.now() > 30 * 86400e3 ? '已停用：照「平台 → Instagram」說明處理後按「重貼」' : `暫停中，${fmtAt(blk)}後自動繼續`}</b>` : `這一小時問了 ${n}／${cap} 次${n >= 10 ? '（已放慢）' : ''}`}</small></span>${blk > Date.now() && blk - Date.now() < 30 * 86400e3 ? `<button class="btn sm ghost" data-unblock="${esc(key)}" type="button">提早繼續</button>` : ''}</div>`);
   const ph = igPubHits().length, pb = LS('igPubBlock') || 0; if (ph || pb > Date.now()) row(`Instagram（不登入，今天 ${igPubDay().length}／${300 / SL()}）`, ph, 60 / SL(), pb, 'igpub');
   if (igOn()) { const ah = igHits().length, ab = igBlockAt(); row(`Instagram（用登入，今天 ${igHitsDay().length}／${IG_DAY / SL()}）`, ah, IG_HOUR / SL(), ab, 'igacc'); }
   Object.keys(Object.assign({}, gGet('gHits'), gGet('gBlock'))).forEach(k => { const n = gHits(k).length, d = gDay(k).length, b = gGet('gBlock')[k] || 0; if (n || b > Date.now()) row(d > n ? `${k}（今天 ${d}／${gcfg(k)[1] * 6}）` : k, n, gcfg(k)[1], b, k); });
