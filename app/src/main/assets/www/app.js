@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.139';
+const UI_VER = 'YTD_UI_V0.1.140';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.139（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.140（12/6 不登入優先＋保護帳號）', [
+    '自動下載（剪貼簿、分享）不再先解析一次才下載，每則只問網站一次；YouTube 縮圖直接算出來',
     '排隊等很久時寫成「約 2 小時 10 分」，並說明是到了每小時／今天的上限',
     'IG 小號 12 小時內又被說太頻繁：暫停 2 → 4 → 8 小時',
     '設定新增「更慢、更保守」：所有網站間隔加倍、每小時上限減半、一次只抓一個（用小號測試時可以打開）',
@@ -575,15 +576,6 @@ function probe(u, k) {
 }
 window.onInfo = s => {
   const p = JSON.parse(s);
-  if (String(p.id).startsWith('qi:')) {   // 佇列裡沒先解析的工作：補上標題、縮圖、實際畫質
-    const j = Q.find(x => x.id === p.id.slice(3)); if (!j || !p.ok) return;
-    if (!j.title) j.title = p.title; if (!j.thumb) j.thumb = p.thumb; if (!j.uploader) j.uploader = p.uploader || '';
-    if (p.heights && p.heights.length) j.res = resFor(j.q, p.heights[0]);
-    const el = document.getElementById(j.id); if (el) el.dataset.st = '';
-    drawCard(j); saveQ();
-    if (['ok', 'bad'].includes(j.state)) { const H = LS('hist') || [], h = H.find(x => x.u === j.url && !x.res && !x.grp); if (h) { h.res = j.res; if (!h.thumb) h.thumb = j.thumb; LS('hist', H); } }
-    return;
-  }
   if (p.id !== probeId) return;
   if (!p.ok && probeK + 1 < triesFor(probeUrl).length) { probe(probeUrl, probeK + 1); return; }
   if (!p.ok && !/IG_|TG_|Sign in|login|log in|cookies|Private|unavailable|removed|geo|country|members|會員|JavaScript runtime|Unsupported URL/i.test(p.msg || '')) { info = null; drawPreview(); drawQual(); return; }   // 一般的預覽失敗：不顯示，直接下載就好
@@ -760,7 +752,7 @@ function enqueue(url, q, inf, x) {
   j.uploader = inf && inf.ok ? (inf.uploader || '') : ''; j.uid = (inf && (inf.uid || (inf.ig && inf.ig.uid))) || ''; j.igData = (inf && inf.ig) || null; j.bulk = !!x.bulk; j.grp = x.grp || ''; j.grpN = x.grpN || 0;
   if (inf && inf.ok && inf.heights && inf.heights.length) j.res = resFor(q, inf.heights[0]);
   Q.unshift(j); drawCard(j); pump(); saveQ();
-  if (!(inf && inf.ok) && has('probe') && q !== 'thumb' && gcfg(st.k)[3] > 1 && !['Instagram', 'Telegram'].includes(st.k) && Date.now() >= gateAt(st.k)) { gateHit(st.k); N.probe('qi:' + j.id, url, probeSpec(url, 0)); }   // 嚴格的網站不另外多問一次（標題等下載時就有）
+  if (!j.thumb && st.k === 'YouTube') { const v = (url.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/) || [])[1]; if (v) j.thumb = `https://i.ytimg.com/vi/${v}/mqdefault.jpg`; }   /* 不另外再問網站一次（以前會先解析一次再下載＝問兩次）；YouTube 縮圖網址可以直接算出來，標題下載時就有 */
 }
 const running = () => Q.filter(j => j.state === 'run').length;
 let netWait = false;
