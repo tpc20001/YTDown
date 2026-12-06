@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.155';
+const UI_VER = 'YTD_UI_V0.1.156';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,8 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.155（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.156（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
+    'IG 嵌入頁的文字說明也讀得到：當標題、可以複製',
     '紀錄「⋯」新增「複製文字」：IG 貼文的文字說明可以直接複製（像 Repost 類 App，轉貼時用）',
     '設定「保護你的帳號」說明更新成目前的做法',
     'IG 正在擋這台手機的網路時，小號也一起等，不會改用小號去問',
@@ -270,7 +271,8 @@ function igEmbedParse(h, code) {   // 嵌入頁 → 跟其他地方一樣的格�
   if (cj) { try { const ctx = JSON.parse(JSON.parse('"' + cj[1] + '"')); const m = (ctx.gql_data || ctx.context || {}).shortcode_media || (ctx.gql_data && ctx.gql_data.xdt_shortcode_media); if (m) return igParseV1(m); } catch (e) {} }
   const vid = h.match(/<video[^>]+src="(https:[^"]+)"/), im = h.match(/class="EmbeddedMediaImage"[^>]*src="([^"]+)"/) || h.match(/<img[^>]+class="EmbeddedMediaImage"[^>]+src="([^"]+)"/);
   const un = (h.match(/class="UsernameText"[^>]*>([^<]+)</) || [])[1] || '';
-  const one = (url, v) => ({ user: un, uid: '', cap: '', code, items: [{ url, video: v, name: `${un || 'ig'} ${code} 01.${v ? 'mp4' : 'jpg'}` }], nv: v ? 1 : 0, np: v ? 0 : 1, t: 0, thumb: im ? im[1].replace(/&amp;/g, '&') : '', small: '', title: un ? `${un} 的貼文` : 'IG 貼文', sum: v ? '1 部影片' : '1 張照片', anon: true });
+  const cm = h.match(/class="Caption"[^>]*>([\s\S]*?)(?:<div class="CaptionComments"|<\/div>)/), capT = cm ? cm[1].replace(/<a[^>]*class="CaptionUsername"[^>]*>[^<]*<\/a>/, '').replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#039;|&#39;/g, "'").trim() : '';   /* 嵌入頁上的文字說明 */
+  const one = (url, v) => ({ user: un, uid: '', cap: capT, code, items: [{ url, video: v, name: `${un || 'ig'} ${code} 01.${v ? 'mp4' : 'jpg'}` }], nv: v ? 1 : 0, np: v ? 0 : 1, t: 0, thumb: im ? im[1].replace(/&amp;/g, '&') : '', small: '', title: capT ? capT.replace(/\s+/g, ' ').slice(0, 80) : un ? `${un} 的貼文` : 'IG 貼文', sum: v ? '1 部影片' : '1 張照片', anon: true });
   if (vid) return one(vid[1].replace(/&amp;/g, '&'), true);
   const raw = h.match(/\\?"video_url\\?":\\?"(https:[^"]+?)\\?"/);   // 結構改了也試著從原始文字找影片網址
   if (raw) { try { return one(JSON.parse('"' + raw[1].replace(/\\\//g, '/') + '"'), true); } catch (e) {} }
