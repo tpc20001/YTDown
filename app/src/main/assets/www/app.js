@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.146';
+const UI_VER = 'YTD_UI_V0.1.147';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.146（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.147（12/6 不登入優先＋保護帳號）', [
+    '在背景排隊時，通知列會寫出下一個大約幾分鐘後開始、哪個網站暫停到幾點',
     '手動貼 TikTok、FB、X、抖音、小紅書、微博的單則網址：不先解析（以前預覽問一次、下載再問一次），按下載才問一次',
     'IG 帳號頁（不登入）選好要下載的：單張照片、有影片網址的直接下載，不用每則再問 IG 一次（12 則從 13 次變 1 次）；只有多張的才再讀',
     '一則最多自動重試 4 次（換方式、改用登入、網路不穩都算在內），之後就停下來顯示失敗，不會一直重問',
@@ -789,6 +790,8 @@ const igNextAt = () => Math.max(igNext, igAccOk() ? Math.min(igReadyAt(), igPubR
 function igWake() { clearTimeout(igWake.t); const t = igNextAt() - Date.now(); igWake.t = setTimeout(pump, Math.max(1000, Math.min(t + 500, 30 * 60e3))); }
 setInterval(() => { if (igNext > Date.now()) { const j = [...Q].reverse().find(x => x.state === 'wait' && x.site === 'Instagram'); if (j) drawCard(j); } }, 5000);
 setInterval(() => { if (netWait) pump(); }, 20000);
+function fgWait() { const W = [...Q].reverse().filter(x => x.state === 'wait'); if (!W.length || running()) return; const t = waitShort(W[0]).replace(/^[⏳⏸]\s*/, ''); call('fgText', `排隊 ${W.length} 個${t && t !== stText(W[0]) ? '：' + W[0].site + ' ' + t : '（照間隔慢慢抓，避免被擋）'}`); }   /* 背景通知列寫出下一個什麼時候開始、有沒有暫停 */
+setInterval(fgWait, 30000);
 
 function argsFor(j) {
   const a = [...(triesFor(j.url)[j.k] || [])];
@@ -1322,7 +1325,7 @@ function act(j, a) {
 }
 function counts() { const n = Q.filter(j => j.state === 'run' || j.state === 'wait').length, b = $('#tabBadge'); b.hidden = !n; b.textContent = n; safeDot();
   const w = Q.filter(j => j.state === 'wait').length;   // 排隊等間隔的也讓外殼保持背景服務
-  if (w !== counts.w) { counts.w = w; call('setWaiting', w); if (w && !running()) call('fgText', `排隊 ${w} 個（照間隔慢慢抓，避免被擋）`); }
+  if (w !== counts.w) { counts.w = w; call('setWaiting', w); if (w && !running()) fgWait(); }
 }
 function safeDot() {   // 有網站暫停中：「平台」分頁上亮一個橘點
   if (Date.now() - (safeDot.t || 0) < 5000) return; safeDot.t = Date.now();   // 最多 5 秒算一次（進度更新很頻繁）
