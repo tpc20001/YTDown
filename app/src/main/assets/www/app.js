@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.134';
+const UI_VER = 'YTD_UI_V0.1.135';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.134（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.135（12/6 不登入優先＋保護帳號）', [
+    '紀錄裡單則失敗的原因不再重複寫一次標題',
     'IG 不登入的那條也一樣：6 小時內又被擋，暫停 30 分鐘 → 1 → 2 → 4 小時',
     '每個網站加上一天的上限（一小時上限的 6 倍）；6 小時內又被說太頻繁，暫停時間加倍（最多 8 倍）',
     '重開 App 後也記得 IG 上次什麼時候問過，第一則一樣會隔開，不會一打開就連問',
@@ -1435,7 +1436,7 @@ function drawHist() {
       <div class="ct">${multi ? seenTag : ''}${esc(h.title || h.u)}</div>
       <div class="cm"><span class="badge">${esc(h.ab || '網址')}</span>${h.lg ? '<span class="badge lg" title="這則有用到登入">用登入</span>' : ''}${h.uploader ? `<button class="link who" type="button" data-a="who">${esc((h.site === 'Instagram' ? '@' : '') + h.uploader)}</button>` : ''}<span>${fmtTime(h.t)}</span><span>${esc(qShow(h.q || 'best', h.res))}</span>${total ? `<span>${fmtSize(total)}</span>` : ''}${h.grp ? `<span>${hUrls(h).length} 個網址</span>` : ''}${(h.files || []).length > 1 ? `<span>${h.files.length} 個檔</span>` : ''}${h.grp && h.nBad ? `<span class="bad-t">${h.nBad} 個失敗</span>` : ''}</div>
       ${strip}
-      ${h.gone ? '<div class="st mut">檔案已刪除</div>' : h.ok && !(h.grp && h.nBad) ? '' : `<div class="st">${esc(h.msg || '失敗')}</div>`}
+      ${h.gone ? '<div class="st mut">檔案已刪除</div>' : h.ok && !(h.grp && h.nBad) ? '' : `<div class="st">${esc((h.grp ? h.msg : (m => h.title && m.startsWith(h.title + '：') ? m.slice(h.title.length + 1) : m)(String(h.msg || ''))) || '失敗')}</div>`}
       ${hAsk === h.i ? `<div class="ask"><span>刪掉手機裡的檔案？刪了就找不回來。</span><button class="btn sm danger" data-a="delYes" type="button">刪掉</button><button class="btn sm ghost" data-a="delNo" type="button">取消</button></div>` : ''}
       <div class="acts">${h.ok && f && !h.gone ? '<button class="btn ghost" data-a="share" type="button">分享</button>' : '<button class="btn ghost" data-a="again" type="button">再下載</button>'}<button class="btn ghost" data-a="menu" type="button" aria-label="更多">⋯</button>${hMenu === h.i ? `${h.ok && f && !h.gone ? '<button class="btn ghost" data-a="again" type="button">再下載</button>' : ''}<button class="btn ghost" data-a="copy" type="button">複製連結</button>${h.ok && f && !h.gone ? '<button class="btn ghost" data-a="delFile" type="button">刪檔案</button>' : ''}<button class="btn ghost" data-a="del" type="button">刪紀錄</button>` : ''}</div>
     </div></div>`;
