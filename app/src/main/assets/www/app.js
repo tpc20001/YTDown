@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.132';
+const UI_VER = 'YTD_UI_V0.1.133';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.132（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.133（12/6 不登入優先＋保護帳號）', [
+    '每個網站加上一天的上限（一小時上限的 6 倍）；6 小時內又被說太頻繁，暫停時間加倍（最多 8 倍）',
     '重開 App 後也記得 IG 上次什麼時候問過，第一則一樣會隔開，不會一打開就連問',
     '暫停到幾點寫得更清楚：今天只寫時間，一小時內再加「約幾分鐘」',
     '下載清單還沒拿到標題時，顯示好讀的名字（例如「TikTok @某人 的影片」「IG 貼文 ABC」）而不是一長串網址',
@@ -879,12 +880,15 @@ function modeFor(j) {
 const GATE = { YouTube: [4, 90, 30, 2], TikTok: [8, 40, 30, 1], Facebook: [8, 30, 60, 1], X: [6, 40, 30, 1], '抖音': [8, 30, 30, 1], '小紅書': [10, 20, 60, 1], '微博': [6, 40, 30, 1], Bilibili: [3, 120, 15, 2], Telegram: [0, 0, 0, 3], Instagram: [0, 0, 0, 1] };
 const gcfg = s => GATE[s] || [3, 120, 15, 2];
 const gGet = k => LS(k) || {};
-const gHits = s => (gGet('gHits')[s] || []).filter(t => Date.now() - t < 3600e3);
-function gateAt(s) { const [gap, cap] = gcfg(s); if (!gap) return 0; const h = gHits(s); return Math.max(gGet('gBlock')[s] || 0, gGet('gNext')[s] || 0, h.length >= cap ? h[0] + 3600e3 : 0); }
+const gDay = s => (gGet('gHits')[s] || []).filter(t => Date.now() - t < 86400e3);   /* 一天最多：一小時上限的 6 倍 */
+const gHits = s => gDay(s).filter(t => Date.now() - t < 3600e3);
+function gateAt(s) { const [gap, cap] = gcfg(s); if (!gap) return 0; const h = gHits(s), d = gDay(s); return Math.max(gGet('gBlock')[s] || 0, gGet('gNext')[s] || 0, h.length >= cap ? h[0] + 3600e3 : 0, d.length >= cap * 6 ? d[0] + 86400e3 : 0); }
 function gateHit(s) { const [gap] = gcfg(s); if (!gap) return; const now = Date.now();
-  LS('gHits', Object.assign(gGet('gHits'), { [s]: [...gHits(s), now] })); LS('gNext', Object.assign(gGet('gNext'), { [s]: now + gap * 1e3 * (1 + Math.random() * 0.6) })); }
+  LS('gHits', Object.assign(gGet('gHits'), { [s]: [...gDay(s), now] })); LS('gNext', Object.assign(gGet('gNext'), { [s]: now + gap * 1e3 * (1 + Math.random() * 0.6) })); }
 function safeLog(site, why) { LS('safeLog', [{ t: Date.now(), site, why }, ...(LS('safeLog') || [])].slice(0, 20)); }   // 被網站擋的紀錄（安全狀態裡看得到）
-function gateCool(s) { safeLog(s, '說太頻繁，暫停 ' + (gcfg(s)[2] || 15) + ' 分鐘'); const m = gcfg(s)[2] || 15; LS('gBlock', Object.assign(gGet('gBlock'), { [s]: Date.now() + m * 60e3 })); toast(`${s} 說太頻繁了：${s} 先暫停 ${m} 分鐘，時間到自己繼續`, 6000); }
+function gateCool(s) {   /* 6 小時內又被說太頻繁：暫停時間加倍（最多 8 倍） */
+  const n = (LS('safeLog') || []).filter(x => x.site === s && Date.now() - x.t < 6 * 3600e3).length, m = (gcfg(s)[2] || 15) * 2 ** Math.min(n, 3);
+  safeLog(s, '說太頻繁，暫停 ' + (m >= 60 ? m / 60 + ' 小時' : m + ' 分鐘')); LS('gBlock', Object.assign(gGet('gBlock'), { [s]: Date.now() + m * 60e3 })); toast(`${s} 說太頻繁了：${s} 先暫停 ${m >= 60 ? m / 60 + ' 小時' : m + ' 分鐘'}，時間到自己繼續`, 6000); }
 const gateMsg = s => { const t = gGet('gBlock')[s] || 0; return t > Date.now() ? `${s} 暫停中，${fmtAt(t)}後自動繼續` : ''; };
 function gWake() { clearTimeout(gWake.t); const ts = Q.filter(j => j.state === 'wait').map(j => gateAt(j.site)).filter(t => t > Date.now()); if (ts.length) gWake.t = setTimeout(pump, Math.min(Math.min(...ts) - Date.now() + 500, 30 * 60e3)); }
 const RATE_RE = /HTTP Error 429|Too Many Requests|rate.?limit|Please wait a few|try again later|confirm you.?re not a bot|captcha|請求過於頻繁|操作太频繁|频繁/i;
@@ -1473,7 +1477,7 @@ function drawSafe() {   // 每個網站：這一小時問了幾次／上限、�
   const row = (k, n, cap, blk, key) => rows.push(`<div class="item"><span>${esc(k)}<small>${blk > Date.now() ? `<b style="color:var(--warn,#f5a524)">暫停中，${fmtAt(blk)}後自動繼續</b>` : `這一小時問了 ${n}／${cap} 次`}</small></span>${blk > Date.now() ? `<button class="btn sm ghost" data-unblock="${esc(key)}" type="button">提早繼續</button>` : ''}</div>`);
   const ph = igPubHits().length, pb = LS('igPubBlock') || 0; if (ph || pb > Date.now()) row(`Instagram（不登入，今天 ${igPubDay().length}／300）`, ph, 60, pb, 'igpub');
   if (igOn()) { const ah = igHits().length, ab = igBlockAt(); row(`Instagram（用登入，今天 ${igHitsDay().length}／${IG_DAY}）`, ah, IG_HOUR, ab, 'igacc'); }
-  Object.keys(Object.assign({}, gGet('gHits'), gGet('gBlock'))).forEach(k => { const n = gHits(k).length, b = gGet('gBlock')[k] || 0; if (n || b > Date.now()) row(k, n, gcfg(k)[1], b, k); });
+  Object.keys(Object.assign({}, gGet('gHits'), gGet('gBlock'))).forEach(k => { const n = gHits(k).length, d = gDay(k).length, b = gGet('gBlock')[k] || 0; if (n || b > Date.now()) row(d > n ? `${k}（今天 ${d}／${gcfg(k)[1] * 6}）` : k, n, gcfg(k)[1], b, k); });
   const L = (LS('safeLog') || []).filter(x => Date.now() - x.t < 7 * 86400e3).slice(0, 5);
   el.innerHTML = (rows.join('') || '<p class="mut small" style="padding:4px 14px 12px">最近一小時都很安靜，沒有網站被問太多次。</p>')
     + (L.length ? `<div class="item col"><span class="mut small">最近被擋過（7 天內）</span>${L.map(x => `<span class="small">${fmtTime(x.t)} · ${esc(x.site)}：${esc(x.why)}</span>`).join('')}</div>` : '');

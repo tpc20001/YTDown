@@ -155,6 +155,15 @@ def ig_ytdlp_fallback_counts(pw):   # IG 不登入抓不到改用 yt-dlp：也�
     assert p.ev("__calls.filter(x=>/^J/.test(x))") == ['J'], p.ev("__calls")
     assert p.ev("LS('igPubBlock') > Date.now()") and p.ev("igPubHits().length") >= 3; p.close()
 
+@test
+def gate_backoff_and_daycap(pw):   # 6 小時內第二次被說太頻繁：暫停加倍；一天上限＝一小時上限 6 倍
+    p = Page(pw, mock())
+    p.ev("LS('safeLog',[]); gateCool('TikTok')"); a = p.ev("gGet('gBlock').TikTok - Date.now()")
+    p.ev("gateCool('TikTok')"); b = p.ev("gGet('gBlock').TikTok - Date.now()")
+    assert 29*60e3 < a < 31*60e3 and 59*60e3 < b < 61*60e3, (a, b)
+    p.ev("const t=Date.now()-2*3600e3; LS('gBlock',{}); LS('gNext',{}); LS('gHits',{TikTok:Array.from({length:240},(_, i)=>t+i)})")
+    assert p.ev("gateAt('TikTok') > Date.now() + 20*3600e3") and p.ev("gHits('TikTok').length") == 0; p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:
