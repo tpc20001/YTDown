@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.137';
+const UI_VER = 'YTD_UI_V0.1.138';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.137（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.138（12/6 不登入優先＋保護帳號）', [
+    'IG 小號 12 小時內又被說太頻繁：暫停 2 → 4 → 8 小時',
     '設定新增「更慢、更保守」：所有網站間隔加倍、每小時上限減半、一次只抓一個（用小號測試時可以打開）',
     '紀錄裡單則失敗的原因不再重複寫一次標題',
     'IG 不登入的那條也一樣：6 小時內又被擋，暫停 30 分鐘 → 1 → 2 → 4 小時',
@@ -215,9 +216,10 @@ async function igGet(path) {
   const r = await httpReq({ url: 'https://www.instagram.com/api/v1/' + path, cookies: 'instagram', headers: IG_HDR });
   try { return igCheck(r); } catch (e) {
     const m = String(e.message);
-    if (/IG_RATE/.test(m)) { igBlock(IG_COOL, 'IG 說太頻繁了：IG 下載先全部暫停 2 小時，時間到會自己繼續'); LS('igPubBlock', Math.max(LS('igPubBlock') || 0, Date.now() + IG_COOL)); }   // 不登入那條也一起停，同一台手機不要再去問
+    if (/IG_RATE/.test(m)) { const n = (LS('safeLog') || []).filter(x => x.site === 'Instagram（用登入）' && /頻繁/.test(x.why) && Date.now() - x.t < 12 * 3600e3).length, ms = IG_COOL * 2 ** Math.min(n, 2);   /* 12 小時內又被說：2 → 4 → 8 小時 */
+      igBlock(ms, `IG 說太頻繁了：IG 下載先全部暫停 ${ms / 3600e3} 小時，時間到會自己繼續`); LS('igPubBlock', Math.max(LS('igPubBlock') || 0, Date.now() + ms)); }   // 不登入那條也一起停，同一台手機不要再去問
     else if (/IG_VERIFY/.test(m)) igBlock(3650 * 86400e3, 'IG 對這個帳號起疑了（要求驗證或警告）：用登入的 IG 全部停止。不登入的公開貼文照常。要繼續請先用 IG App 處理，或換小號重貼');
-    else if (/IG_LOGIN/.test(m)) igBlock(3650 * 86400e3, 'IG 不認登入資料：IG 下載先全部暫停，到「平台」重貼三個值才會繼續');
+    else if (/IG_LOGIN/.test(m)) igBlock(3650 * 86400e3, 'IG 不認登入資料：用登入的 IG 先停止（不登入的公開貼文照常），到「平台」重貼三個值才會再用');
     throw e;
   }
 }
