@@ -146,6 +146,7 @@ def ig_repaste_same_keeps_block(pw):   # IG 小號被擋：重貼同一個帳號
     p.ev(f"saveCode({s}, 'sessionid=AAA; ds_user_id=1; csrftoken=c'); LS('igBlock', Date.now()+3600e3);")
     p.ev(f"saveCode({s}, 'sessionid=AAA; ds_user_id=1; csrftoken=c')"); assert p.ev("LS('igBlock') > Date.now()")
     p.ev(f"saveCode({s}, 'sessionid=BBB; ds_user_id=2; csrftoken=c')"); assert p.ev("LS('igBlock')") == 0
+    p.ev(f"LS('igBlock', Date.now()+3650*86400e3); saveCode({s}, 'sessionid=BBB; ds_user_id=2; csrftoken=c')"); assert p.ev("LS('igBlock')") == 0   # 驗證完重貼同一帳號：解除
     assert 'AAA' not in p.ev("JSON.stringify(localStorage)"); p.close()
 
 @test

@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.136';
+const UI_VER = 'YTD_UI_V0.1.137';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.136（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.137（12/6 不登入優先＋保護帳號）', [
     '設定新增「更慢、更保守」：所有網站間隔加倍、每小時上限減半、一次只抓一個（用小號測試時可以打開）',
     '紀錄裡單則失敗的原因不再重複寫一次標題',
     'IG 不登入的那條也一樣：6 小時內又被擋，暫停 30 分鐘 → 1 → 2 → 4 小時',
@@ -47,7 +47,7 @@ const CHANGELOG = [
     'IG 預覽讀不到時不再馬上用另一種方式多問一次，按下載才會（而且會隔開）',
     'IG 改用 yt-dlp 抓（不登入）的那一次也算進 IG 的次數上限；它被說太頻繁時 IG 整個暫停 30 分鐘',
     '平台頁「提早繼續」要按兩次才生效，避免誤按讓被擋的網站太早又去問',
-    'IG 被擋後重貼同一個帳號不會解除休息，要換帳號（或等時間到）才會再用登入',
+    'IG 被說太頻繁後重貼同一個帳號不會解除休息，要換帳號或等時間到；被要求驗證的，照指示處理完重貼同一帳號就可以',
     'IG 貼代碼的地方提醒用小號；存好後會說明什麼時候才會用到它',
     '先不登入：所有網站第一次都不帶你的登入，真的抓不到（私人、年齡限制）才用；紀錄裡用到登入的會標橘色「用登入」。設定裡可以關成永遠不登入',
     'IG 不用帳號（跟 Repost 類 App 一樣）：公開貼文的照片、多張、影片、/share/ 短網址都直接抓；抓不到時改用 App 裡的瀏覽器（不登入）再讀一次。帳號頁不登入也看得到最新 12 則（有小號也是先用不登入載入第一頁，按「繼續載入」才用小號）。限時動態、更多貼文才要小號',
@@ -1481,7 +1481,7 @@ $('#bHClrYes').onclick = () => { LS('hist', []); $('#hClrAsk').hidden = true; dr
 function drawSafe() {   // 每個網站：這一小時問了幾次／上限、暫停到幾點
   const el = $('#safeList'); if (!el) return;
   const rows = [];
-  const row = (k, n, cap, blk, key) => rows.push(`<div class="item"><span>${esc(k)}<small>${blk > Date.now() ? `<b style="color:var(--warn,#f5a524)">暫停中，${fmtAt(blk)}後自動繼續</b>` : `這一小時問了 ${n}／${cap} 次`}</small></span>${blk > Date.now() ? `<button class="btn sm ghost" data-unblock="${esc(key)}" type="button">提早繼續</button>` : ''}</div>`);
+  const row = (k, n, cap, blk, key) => rows.push(`<div class="item"><span>${esc(k)}<small>${blk > Date.now() ? `<b style="color:var(--warn,#f5a524)">${blk - Date.now() > 30 * 86400e3 ? '已停用：照「平台 → Instagram」說明處理後按「重貼」' : `暫停中，${fmtAt(blk)}後自動繼續`}</b>` : `這一小時問了 ${n}／${cap} 次`}</small></span>${blk > Date.now() && blk - Date.now() < 30 * 86400e3 ? `<button class="btn sm ghost" data-unblock="${esc(key)}" type="button">提早繼續</button>` : ''}</div>`);
   const ph = igPubHits().length, pb = LS('igPubBlock') || 0; if (ph || pb > Date.now()) row(`Instagram（不登入，今天 ${igPubDay().length}／${300 / SL()}）`, ph, 60 / SL(), pb, 'igpub');
   if (igOn()) { const ah = igHits().length, ab = igBlockAt(); row(`Instagram（用登入，今天 ${igHitsDay().length}／${IG_DAY / SL()}）`, ah, IG_HOUR / SL(), ab, 'igacc'); }
   Object.keys(Object.assign({}, gGet('gHits'), gGet('gBlock'))).forEach(k => { const n = gHits(k).length, d = gDay(k).length, b = gGet('gBlock')[k] || 0; if (n || b > Date.now()) row(d > n ? `${k}（今天 ${d}／${gcfg(k)[1] * 6}）` : k, n, gcfg(k)[1], b, k); });
@@ -1540,7 +1540,7 @@ function saveCode(s, text) {
   if (ok && s.ck === 'instagram') {   // 換了帳號（sessionid 不同）才解除暫停；貼回同一個被擋的帳號，照樣等到時間到
     igOn.t = 0; const sid = (pairs.find(p => p[0] === 'sessionid') || [])[1] || '', h = sid ? strHash(sid) : '', same = h && h === LS('igSidH');
     LS('igSidH', h);
-    if (!same || igBlockAt() <= Date.now()) { LS('igBlock', 0); setTimeout(pump, 30e3); setTimeout(() => toast('已存好。App 還是先不登入，抓不到才用這個帳號；一小時最多 30 次、一天 150 次', 5000), 1200); }
+    if (!same || igBlockAt() <= Date.now() || igBlockAt() - Date.now() > 86400e3) {   /* 被要求驗證（長期停用）：處理完重貼同一帳號也可以 */ LS('igBlock', 0); setTimeout(pump, 30e3); setTimeout(() => toast('已存好。App 還是先不登入，抓不到才用這個帳號；一小時最多 30 次、一天 150 次', 5000), 1200); }
     else setTimeout(() => toast(`是同一個帳號，先讓它休息到 ${fmtAt(igBlockAt())}，期間只用不登入的方式抓`, 6000), 1200);
   }
   return ok;
