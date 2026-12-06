@@ -197,6 +197,13 @@ def ig_profile_dl_no_extra(pw):   # IG 帳號頁（不登入）下載單張照�
     assert f[:2] == ['F1', 'F1'], (f, urls)
     assert sum('web_profile_info' in u for u in urls) == 1 and sum('/p/S' in u for u in urls) == 0 and any('/p/CAR' in u for u in urls), urls; p.close()
 
+@test
+def strict_no_preview_probe(pw):   # 手動貼 TikTok 單則：不先解析；按下載才問一次，標題等下載時再補
+    p = Page(pw, mock(probe="()=>__calls.push('probe')", job="s=>__calls.push('job:'+JSON.parse(s).title)"))
+    p.ev("S.ttHd=false; urlBox.value='https://www.tiktok.com/@abc/video/7312345678'; onInput()"); p.wait(1200)
+    p.ev("$('#bGo').click()"); p.wait(800)
+    assert p.ev("__calls") == ['job:'], p.ev("__calls"); p.close()
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     if args[:1] == ['-j']:   # python3 run_all.py -j：分兩半同時跑，快一倍
