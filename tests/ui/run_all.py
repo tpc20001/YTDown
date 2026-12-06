@@ -179,6 +179,12 @@ def net_error_waits(pw):   # 網路斷了：不換方式，等 30 秒同一方�
     p.ev("enqueue('https://vimeo.com/123456','best',null,{}); pump();"); p.wait(3000)
     c = p.ev("__calls"); assert len(c) == 1 and p.ev("Q[0].state") == 'wait' and p.ev("Q[0].k") == 0 and p.ev("gateAt('Vimeo') - Date.now()") > 25e3, c; p.close()
 
+@test
+def retry_cap(pw):   # 一則最多自動重試 4 次（YouTube 有 5 種方式也一樣）
+    p = Page(pw, mock(job="s=>{const o=JSON.parse(s); __calls.push(Date.now()); setTimeout(()=>onDone(JSON.stringify({id:o.id,ok:false,msg:'HTTP Error 403: Forbidden'})),30)}"))
+    p.ev("S.ytFast=false; enqueue('https://www.youtube.com/watch?v=dQw4w9WgXcQ','best',null,{}); pump();"); p.wait(40000)
+    c = p.ev("__calls"); assert len(c) == 5 and p.ev("Q[0].state") == 'bad', (len(c), p.ev("Q[0].state")); p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:
