@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.135';
+const UI_VER = 'YTD_UI_V0.1.136';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.135（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.136（12/6 不登入優先＋保護帳號）', [
+    '設定新增「更慢、更保守」：所有網站間隔加倍、每小時上限減半、一次只抓一個（用小號測試時可以打開）',
     '紀錄裡單則失敗的原因不再重複寫一次標題',
     'IG 不登入的那條也一樣：6 小時內又被擋，暫停 30 分鐘 → 1 → 2 → 4 小時',
     '每個網站加上一天的上限（一小時上限的 6 倍）；6 小時內又被說太頻繁，暫停時間加倍（最多 8 倍）',
@@ -121,7 +122,7 @@ const triesFor = u => siteOf(u).k === 'YouTube' ? YT_TRIES : [[]];
 
 // ---------- 設定
 const DEF = { quality: 'best', conc: 3, subdir: true, playlist: false, tpl: 'title', subs: false, subLang: 'zh-Hant,zh-TW,zh,en', embed: true, sponsor: false,
-  auto: true, autoUpd: true, autoPlay: true, clip: true, cookies: true, notify: true, vibe: true, theme: 'auto', autoCore: true, channel: 'stable',
+  slow: false, auto: true, autoUpd: true, autoPlay: true, clip: true, cookies: true, notify: true, vibe: true, theme: 'auto', autoCore: true, channel: 'stable',
   ttHd: true, ytFast: true, ytConn: 8, noAv1: true, gallery: 'img', wifi: false, aria: false, rate: '', proxy: '', args: '', dest: null, src: 'ytsearch' };
 let S = Object.assign({}, DEF, LS('set') || {});
 const saveS = () => LS('set', S);
@@ -185,14 +186,15 @@ function igPk(code) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu
 //  · 每次至少隔 10～20 秒；一小時最多 30 次
 //  · IG 一說「太頻繁／請稍候」→ 全部 IG 暫停 2 小時；說登入有問題 → 暫停到你重貼 sessionid
 //  · 暫停中完全不碰 IG，排隊的會自己等，不用一直按重試
-const IG_GAP = 10e3, IG_JIT = 10e3, IG_HOUR = 30, IG_DAY = 150, IG_COOL = 2 * 3600e3;   // 用登入（小號）：一天最多 150 次
+const SL = () => S.slow ? 2 : 1;   /* 更慢模式：間隔加倍、上限減半 */
+const IG_GAP = 10e3, IG_JIT = 10e3, IG_HOUR = 30, IG_DAY = 150, IG_COOL = 2 * 3600e3;   // 用登入（小號）：一天最多 150 次（更慢模式減半）
 let igLast = (LS('igHitsD') || []).slice(-1)[0] || 0;   /* 重開 App 也記得上次什麼時候問過 */
 const igHitsDay = () => (LS('igHitsD') || []).filter(t => Date.now() - t < 86400e3);
 const igHits = () => igHitsDay().filter(t => Date.now() - t < 3600e3);
 const igBlockAt = () => LS('igBlock') || 0;               // 暫停到什麼時候（Infinity 存不進去，用很大的數字）
 function igReadyAt() {                                    // 最快什麼時候可以再問 IG
-  const h = igHits(), d = igHitsDay(), quota = Math.max(h.length >= IG_HOUR ? h[0] + 3600e3 : 0, d.length >= IG_DAY ? d[0] + 86400e3 : 0);
-  return Math.max(igBlockAt(), quota, igLast + IG_GAP);
+  const h = igHits(), d = igHitsDay(), quota = Math.max(h.length >= IG_HOUR / SL() ? h[0] + 3600e3 : 0, d.length >= IG_DAY / SL() ? d[0] + 86400e3 : 0);
+  return Math.max(igBlockAt(), quota, igLast + IG_GAP * SL());
 }
 function igBlock(ms, why) { safeLog('Instagram（用登入）', why.split('：')[0]); LS('igBlock', Date.now() + ms); LS('igWhy', why); toast(why, 6000); }
 const igCoolMsg = () => {   // 不登入那條也停了才算「IG 暫停中」（用登入被停、不登入還能抓時，照常排隊）
@@ -203,7 +205,7 @@ const igCoolMsg = () => {   // 不登入那條也停了才算「IG 暫停中」�
 };
 async function igGate() {
   if (igBlockAt() > Date.now()) throw new Error('IG_COOL');
-  const wait = igReadyAt() - Date.now(); if (wait > 0) { if (wait > 5 * 60e3) throw new Error('IG_COOL'); await sleep(wait + Math.random() * IG_JIT); }
+  const wait = igReadyAt() - Date.now(); if (wait > 0) { if (wait > 5 * 60e3) throw new Error('IG_COOL'); await sleep(wait + Math.random() * IG_JIT * SL()); }
   if (igBlockAt() > Date.now()) throw new Error('IG_COOL');
   igLast = Date.now(); LS('igHitsD', [...igHitsDay(), igLast]);
 }
@@ -267,9 +269,9 @@ function igPubCool() {   /* 6 小時內又被擋：30 分 → 1 → 2 → 4 小�
   const n = (LS('safeLog') || []).filter(x => x.site === 'Instagram（不登入）' && Date.now() - x.t < 6 * 3600e3).length, m = 30 * 2 ** Math.min(n, 3), txt = m >= 60 ? m / 60 + ' 小時' : m + ' 分鐘';
   safeLog('Instagram（不登入）', '擋這台手機的網路，暫停 ' + txt); LS('igPubBlock', Date.now() + m * 60e3); toast(`IG 暫時擋這台手機的網路：IG 先暫停 ${txt}，會自己繼續（跟帳號無關）`, 6000);
 }
-const igPubReadyAt = () => { const h = igPubHits(), d = igPubDay(); return Math.max(LS('igPubBlock') || 0, h.length >= 60 ? h[0] + 3600e3 : 0, d.length >= 300 ? d[0] + 86400e3 : 0, igPubLast + 6e3); };
+const igPubReadyAt = () => { const h = igPubHits(), d = igPubDay(); return Math.max(LS('igPubBlock') || 0, h.length >= 60 / SL() ? h[0] + 3600e3 : 0, d.length >= 300 / SL() ? d[0] + 86400e3 : 0, igPubLast + 6e3 * SL()); };
 async function igPubGate() {
-  const w = igPubReadyAt() - Date.now(); if (w > 5 * 60e3) throw new Error('IG_COOL'); if (w > 0) await sleep(w + Math.random() * 6e3);
+  const w = igPubReadyAt() - Date.now(); if (w > 5 * 60e3) throw new Error('IG_COOL'); if (w > 0) await sleep(w + Math.random() * 6e3 * SL());
   igPubLast = Date.now(); LS('igPubHits', [...igPubDay(), igPubLast]);
 }
 async function igPub(u) {
@@ -883,7 +885,7 @@ function modeFor(j) {
 // ---- 每個平台的「禮貌閘門」（跟其他下載器一樣：同一個網站不連續猛問、被擋就停）
 //  [兩次最少隔幾秒, 一小時最多幾次, 被說太頻繁暫停幾分鐘, 同時最多幾個]
 const GATE = { YouTube: [4, 90, 30, 2], TikTok: [8, 40, 30, 1], Facebook: [8, 30, 60, 1], X: [6, 40, 30, 1], '抖音': [8, 30, 30, 1], '小紅書': [10, 20, 60, 1], '微博': [6, 40, 30, 1], Bilibili: [3, 120, 15, 2], Telegram: [0, 0, 0, 3], Instagram: [0, 0, 0, 1] };
-const gcfg = s => GATE[s] || [3, 120, 15, 2];
+const gcfg = s => { const g = GATE[s] || [3, 120, 15, 2]; return S.slow ? [g[0] * 2, Math.ceil(g[1] / 2), g[2], 1] : g; };
 const gGet = k => LS(k) || {};
 const gDay = s => (gGet('gHits')[s] || []).filter(t => Date.now() - t < 86400e3);   /* 一天最多：一小時上限的 6 倍 */
 const gHits = s => gDay(s).filter(t => Date.now() - t < 3600e3);
@@ -1480,8 +1482,8 @@ function drawSafe() {   // 每個網站：這一小時問了幾次／上限、�
   const el = $('#safeList'); if (!el) return;
   const rows = [];
   const row = (k, n, cap, blk, key) => rows.push(`<div class="item"><span>${esc(k)}<small>${blk > Date.now() ? `<b style="color:var(--warn,#f5a524)">暫停中，${fmtAt(blk)}後自動繼續</b>` : `這一小時問了 ${n}／${cap} 次`}</small></span>${blk > Date.now() ? `<button class="btn sm ghost" data-unblock="${esc(key)}" type="button">提早繼續</button>` : ''}</div>`);
-  const ph = igPubHits().length, pb = LS('igPubBlock') || 0; if (ph || pb > Date.now()) row(`Instagram（不登入，今天 ${igPubDay().length}／300）`, ph, 60, pb, 'igpub');
-  if (igOn()) { const ah = igHits().length, ab = igBlockAt(); row(`Instagram（用登入，今天 ${igHitsDay().length}／${IG_DAY}）`, ah, IG_HOUR, ab, 'igacc'); }
+  const ph = igPubHits().length, pb = LS('igPubBlock') || 0; if (ph || pb > Date.now()) row(`Instagram（不登入，今天 ${igPubDay().length}／${300 / SL()}）`, ph, 60 / SL(), pb, 'igpub');
+  if (igOn()) { const ah = igHits().length, ab = igBlockAt(); row(`Instagram（用登入，今天 ${igHitsDay().length}／${IG_DAY / SL()}）`, ah, IG_HOUR / SL(), ab, 'igacc'); }
   Object.keys(Object.assign({}, gGet('gHits'), gGet('gBlock'))).forEach(k => { const n = gHits(k).length, d = gDay(k).length, b = gGet('gBlock')[k] || 0; if (n || b > Date.now()) row(d > n ? `${k}（今天 ${d}／${gcfg(k)[1] * 6}）` : k, n, gcfg(k)[1], b, k); });
   const L = (LS('safeLog') || []).filter(x => Date.now() - x.t < 7 * 86400e3).slice(0, 5);
   el.innerHTML = (rows.join('') || '<p class="mut small" style="padding:4px 14px 12px">最近一小時都很安靜，沒有網站被問太多次。</p>')
@@ -1584,7 +1586,7 @@ function drawSet() {
   bindSw('#sSubs', 'subs', () => { sel.subs = S.subs; drawQual(); }); bindSw('#sEmbed', 'embed', () => { sel.embed = S.embed; drawQual(); });
   bindSw('#sSponsor', 'sponsor', () => { sel.sponsor = S.sponsor; drawQual(); });
   bindSw('#sWifi', 'wifi', pump); bindSw('#sAria', 'aria');
-  bindSw('#sAuto', 'auto'); bindSw('#sClip', 'clip'); bindSw('#sCookies', 'cookies');
+  bindSw('#sAuto', 'auto'); bindSw('#sClip', 'clip'); bindSw('#sCookies', 'cookies'); bindSw('#sSlow', 'slow');
   bindSw('#sNotify', 'notify', () => { if (S.notify) call('askNotify'); }); bindSw('#sVibe', 'vibe'); bindSw('#sAutoCore', 'autoCore');
   bindTxt('#sRate', 'rate'); bindTxt('#sProxy', 'proxy'); bindTxt('#sArgs', 'args');
   $('#sSubLang').value = S.subLang;
