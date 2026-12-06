@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.138';
+const UI_VER = 'YTD_UI_V0.1.139';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.138（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.139（12/6 不登入優先＋保護帳號）', [
+    '排隊等很久時寫成「約 2 小時 10 分」，並說明是到了每小時／今天的上限',
     'IG 小號 12 小時內又被說太頻繁：暫停 2 → 4 → 8 小時',
     '設定新增「更慢、更保守」：所有網站間隔加倍、每小時上限減半、一次只抓一個（用小號測試時可以打開）',
     '紀錄裡單則失敗的原因不再重複寫一次標題',
@@ -1121,12 +1122,14 @@ function slideTo(n, dir, fromAuto) {
     else { clearTimeout(auto.t); auto.t = setTimeout(() => { if (auto.on) slideTo(stg.idx + 1, 1, true); }, 950 + 3200); }
   }
 }
+const fmtWait = g => g >= 3600 ? `${Math.floor(g / 3600)} 小時${Math.round(g % 3600 / 60) ? ' ' + Math.round(g % 3600 / 60) + ' 分' : ''}` : g >= 60 ? Math.ceil(g / 60) + ' 分' : g + ' 秒';
+const capHit = s => { const [, cap] = gcfg(s); return cap && (gHits(s).length >= cap ? '（到了每小時上限）' : gDay(s).length >= cap * 6 ? '（到了今天的上限）' : ''); };
 function waitShort(j) {   // 清單裡一行放得下的等待說明
   if (j.site === 'Instagram' && !netWait) { const m = igCoolMsg(); if (m) return '⏸ ' + m.replace(/（.*）/, '');
     const ahead = [...Q].reverse().filter(x => x.state === 'wait' && x.site === 'Instagram').indexOf(j), g = Math.round((igNextAt() - Date.now()) / 1000 + Math.max(0, ahead) * (j.igData ? 6 : 18));
-    if (g > 3) return `⏳ 約 ${g >= 60 ? Math.ceil(g / 60) + ' 分' : g + ' 秒'}後開始（IG 慢慢抓）`; }
+    if (g > 3) return `⏳ 約 ${fmtWait(g)}後開始（IG 慢慢抓）`; }
   if (j.site !== 'Instagram') { const m = gateMsg(j.site); if (m) return '⏸ ' + m.replace(j.site + ' ', ''); const [gap] = gcfg(j.site), ahead = [...Q].reverse().filter(x => x.state === 'wait' && x.site === j.site).indexOf(j);   // 前面還有幾個同網站的在等
-    const g = Math.round((gateAt(j.site) - Date.now()) / 1000 + Math.max(0, ahead) * gap * 1.3); if (g > 3) return `⏳ 約 ${g >= 60 ? Math.ceil(g / 60) + ' 分' : g + ' 秒'}後開始`; }
+    const g = Math.round((gateAt(j.site) - Date.now()) / 1000 + Math.max(0, ahead) * gap * 1.3); if (g > 3) return `⏳ 約 ${fmtWait(g)}後開始${capHit(j.site) || ''}`; }
   return stText(j);
 }
 function drawQueue() {
