@@ -790,7 +790,7 @@ const igNextAt = () => Math.max(igNext, igAccOk() ? Math.min(igReadyAt(), igPubR
 function igWake() { clearTimeout(igWake.t); const t = igNextAt() - Date.now(); igWake.t = setTimeout(pump, Math.max(1000, Math.min(t + 500, 30 * 60e3))); }
 setInterval(() => { if (igNext > Date.now()) { const j = [...Q].reverse().find(x => x.state === 'wait' && x.site === 'Instagram'); if (j) drawCard(j); } }, 5000);
 setInterval(() => { if (netWait) pump(); }, 20000);
-function fgWait() { const W = [...Q].reverse().filter(x => x.state === 'wait'); if (!W.length || running()) return; const t = waitShort(W[0]).replace(/^[⏳⏸]\s*/, ''); call('fgText', `排隊 ${W.length} 個${t && t !== stText(W[0]) ? '：' + W[0].site + ' ' + t : '（照間隔慢慢抓，避免被擋）'}`); }   /* 背景通知列寫出下一個什麼時候開始、有沒有暫停 */
+function fgWait() { const W = [...Q].reverse().filter(x => x.state === 'wait'); if (!W.length || running()) return; const t = waitShort(W[0]).replace(/^[⏳⏸]\s*/, ''); call('fgText', `排隊 ${W.length} 個${t && t !== stText(W[0]) ? '：' + (/^IG/.test(t) ? '' : W[0].site + ' ') + t : '（照間隔慢慢抓，避免被擋）'}`); }   /* 背景通知列寫出下一個什麼時候開始、有沒有暫停 */
 setInterval(fgWait, 30000);
 
 function argsFor(j) {
