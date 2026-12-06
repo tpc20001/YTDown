@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.158';
+const UI_VER = 'YTD_UI_V0.1.159';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,9 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.158（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.159（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
-    '一次抓很多：同一個網站一小時內超過 10 則後，間隔自動拉長、平均分散（例如 TikTok 變成約 70 秒一則），不會一口氣衝到上限',
+    '一次抓很多：同一個網站一小時內超過 10 則後，間隔自動拉長、平均分散（例如 TikTok 變成約 70 秒一則；IG 不登入約 48 秒、小號約 96 秒），不會一口氣衝到上限',
     'IG 嵌入頁的文字說明也讀得到：當標題、可以複製；TikTok（高畫質來源）的文字說明也能複製',
     '紀錄「⋯」新增「複製文字」：IG 貼文的文字說明可以直接複製（像 Repost 類 App，轉貼時用）',
     '設定「保護你的帳號」說明更新成目前的做法',
@@ -215,7 +215,7 @@ const igHits = () => igHitsDay().filter(t => Date.now() - t < 3600e3);
 const igBlockAt = () => LS('igBlock') || 0;               // 暫停到什麼時候（Infinity 存不進去，用很大的數字）
 function igReadyAt() {                                    // 最快什麼時候可以再問 IG
   const h = igHits(), d = igHitsDay(), quota = Math.max(h.length >= IG_HOUR / SL() ? h[0] + 3600e3 : 0, d.length >= IG_DAY / SL() ? d[0] + 86400e3 : 0);
-  return Math.max(igBlockAt(), quota, igLast + IG_GAP * SL());
+  return Math.max(igBlockAt(), quota, igLast + (h.length >= 10 ? 96e3 : IG_GAP) * SL());   /* 小號一小時超過 10 次：約 96 秒一次 */
 }
 function igBlock(ms, why) { safeLog('Instagram（用登入）', why.split('：')[0]); LS('igBlock', Date.now() + ms); LS('igWhy', why); toast(why, 6000); }
 const igCoolMsg = () => {   // 不登入那條也停了才算「IG 暫停中」（用登入被停、不登入還能抓時，照常排隊）
@@ -292,7 +292,7 @@ function igPubCool() {   /* 6 小時內又被擋：30 分 → 1 → 2 → 4 小�
   const n = (LS('safeLog') || []).filter(x => x.site === 'Instagram（不登入）' && Date.now() - x.t < 6 * 3600e3).length, m = 30 * 2 ** Math.min(n, 3), txt = m >= 60 ? m / 60 + ' 小時' : m + ' 分鐘';
   safeLog('Instagram（不登入）', '擋這台手機的網路，暫停 ' + txt); LS('igPubBlock', Date.now() + m * 60e3); toast(`IG 暫時擋這台手機的網路：IG 先暫停 ${txt}，會自己繼續（跟帳號無關）`, 6000);
 }
-const igPubReadyAt = () => { const h = igPubHits(), d = igPubDay(); return Math.max(LS('igPubBlock') || 0, h.length >= 60 / SL() ? h[0] + 3600e3 : 0, d.length >= 300 / SL() ? d[0] + 86400e3 : 0, igPubLast + 6e3 * SL()); };
+const igPubReadyAt = () => { const h = igPubHits(), d = igPubDay(); return Math.max(LS('igPubBlock') || 0, h.length >= 60 / SL() ? h[0] + 3600e3 : 0, d.length >= 300 / SL() ? d[0] + 86400e3 : 0, igPubLast + (h.length >= 10 ? 48e3 : 6e3) * SL()); };   /* 一小時超過 10 次：約 48 秒一次 */
 async function igPubGate() {
   const w = igPubReadyAt() - Date.now(); if (w > 5 * 60e3) throw new Error('IG_COOL'); if (w > 0) await sleep(w + Math.random() * 6e3 * SL());
   igPubLast = Date.now(); LS('igPubHits', [...igPubDay(), igPubLast]);
