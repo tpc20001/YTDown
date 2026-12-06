@@ -1431,7 +1431,7 @@ function saveHist(j) {
       LS('hist', H.slice(0, 1500)); return;
     }
     const g = { t: Date.now(), u: j.url, us: [j.url], grp: j.grp, grpN: j.grpN || 1, title0: j.title, thumb: j.thumb, site: j.site, ab: j.ab, q: j.q, res: 0, uploader: j.uploader || '', uid: j.uid || '', lg: !!(j.ck || j.lg),
-      ok, nOk: ok ? 1 : 0, nBad: ok ? 0 : 1, msg: ok ? '' : (j.title || j.url) + '：' + (j.msg || '失敗'), files: (j.files || []).slice(0, 800), cap: (j.cap || '').slice(0, 2200) };
+      ok, nOk: ok ? 1 : 0, nBad: ok ? 0 : 1, msg: ok ? '' : (j.title || j.url) + '：' + (j.msg || '失敗'), files: (j.files || []).slice(0, 800), cap: (j.cap || '').slice(0, 600) };   /* 紀錄很多時不要佔太多空間 */
     g.title = grpTitle(g); H.unshift(g); LS('hist', H.slice(0, 1500)); return;
   }
   const old = H.findIndex(x => !x.grp && !x.ok && x.u === j.url); if (old >= 0) H.splice(old, 1);   // 重試：舊的失敗紀錄換掉，不留兩筆
