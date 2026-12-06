@@ -1140,12 +1140,9 @@ function waitSec(j) {   // 這一則大約還要等幾秒才開始
   return Math.max(0, (gateAt(j.site) - Date.now()) / 1000) + ahead * gcfg(j.site)[0] * 1.3;
 }
 function waitShort(j) {   // 清單裡一行放得下的等待說明
-  if (j.site === 'Instagram' && !netWait) { const m = igCoolMsg(); if (m) return '⏸ ' + m.replace(/（.*）/, '');
-    const ahead = [...Q].reverse().filter(x => x.state === 'wait' && x.site === 'Instagram').indexOf(j), g = Math.round((igNextAt(j) - Date.now()) / 1000 + Math.max(0, ahead) * (j.igData ? 6 : 18));
-    if (g > 3) return `⏳ 約 ${fmtWait(g)}後開始（IG 慢慢抓）`; }
-  if (j.site !== 'Instagram') { const m = gateMsg(j.site); if (m) return '⏸ ' + m.replace(j.site + ' ', ''); const [gap] = gcfg(j.site), ahead = [...Q].reverse().filter(x => x.state === 'wait' && x.site === j.site).indexOf(j);   // 前面還有幾個同網站的在等
-    const g = Math.round((gateAt(j.site) - Date.now()) / 1000 + Math.max(0, ahead) * gap * 1.3); if (g > 3) return `⏳ 約 ${fmtWait(g)}後開始${capHit(j.site) || ''}`; }
-  return stText(j);
+  if (netWait) return stText(j);
+  const ig = j.site === 'Instagram', m = ig ? igCoolMsg() : gateMsg(j.site); if (m) return '⏸ ' + (ig ? m.replace(/（.*）/, '') : m.replace(j.site + ' ', ''));
+  const g = Math.round(waitSec(j)); return g > 3 ? `⏳ 約 ${fmtWait(g)}後開始${ig ? '（IG 慢慢抓）' : capHit(j.site) || ''}` : stText(j);
 }
 function drawQueue() {
   const box = $('#qList'); if (!box) return;
