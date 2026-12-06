@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.156';
+const UI_VER = 'YTD_UI_V0.1.157';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,9 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.156（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.157（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
-    'IG 嵌入頁的文字說明也讀得到：當標題、可以複製',
+    'IG 嵌入頁的文字說明也讀得到：當標題、可以複製；TikTok（高畫質來源）的文字說明也能複製',
     '紀錄「⋯」新增「複製文字」：IG 貼文的文字說明可以直接複製（像 Repost 類 App，轉貼時用）',
     '設定「保護你的帳號」說明更新成目前的做法',
     'IG 正在擋這台手機的網路時，小號也一起等，不會改用小號去問',
@@ -876,6 +876,7 @@ async function ttStart(j) {
     const who = (x.author && x.author.unique_id) || 'tiktok', id = x.id || Date.now();
     const clean = t => String(t || '').replace(/[\\/:*?"<>|\n\r]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!j.title || /^TikTok video #/.test(j.title)) j.title = clean(x.title) || j.title || `TikTok ${id}`;
+    j.cap = String(x.title || '').trim();   /* TikTok 的文字說明也可以在紀錄裡複製 */
     if (!j.thumb) j.thumb = x.cover || ''; j.uploader = who; j.hdSrc = !imgs; j.res = 0;
     const items = imgs ? imgs.map((u, i) => ({ url: u, name: `${who} ${id} ${String(i + 1).padStart(2, '0')}.jpg` })) : [{ url: new URL(x.hdplay, 'https://www.tikwm.com').href, name: `${clean(x.title).slice(0, 70) || 'TikTok'} [${id}].mp4` }];
     const el = document.getElementById(j.id); if (el) el.dataset.st = '';
