@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.161';
+const UI_VER = 'YTD_UI_V0.1.162';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,8 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.161（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.162（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
+    '第一次貼 IG 小號時，自動打開「更慢、更保守」（之後在設定裡可以關）',
     'IG 分享的短網址（每次都不一樣）：轉成真正的貼文後再檢查一次，之前下載過的就略過',
     '一次抓很多：同一個網站一小時內超過 10 則後，間隔自動拉長、平均分散（例如 TikTok 變成約 70 秒一則；IG 不登入約 48 秒、小號約 96 秒），不會一口氣衝到上限',
     'IG 嵌入頁的文字說明也讀得到：當標題、可以複製；TikTok（高畫質來源）的文字說明也能複製',
@@ -1575,7 +1576,8 @@ function saveCode(s, text) {
   if (ok && s.ck === 'instagram') {   // 換了帳號（sessionid 不同）才解除暫停；貼回同一個被擋的帳號，照樣等到時間到
     igOn.t = 0; const sid = (pairs.find(p => p[0] === 'sessionid') || [])[1] || '', h = sid ? strHash(sid) : '', same = h && h === LS('igSidH');
     LS('igSidH', h);
-    if (!same || igBlockAt() <= Date.now() || igBlockAt() - Date.now() > 86400e3) {   /* 被要求驗證（長期停用）：處理完重貼同一帳號也可以 */ LS('igBlock', 0); setTimeout(pump, 30e3); setTimeout(() => toast('已存好。App 還是先不登入，抓不到才用這個帳號；一小時最多 30 次、一天 150 次', 5000), 1200); }
+    if (!same || igBlockAt() <= Date.now() || igBlockAt() - Date.now() > 86400e3) {   /* 被要求驗證（長期停用）：處理完重貼同一帳號也可以 */ LS('igBlock', 0); setTimeout(pump, 30e3); const slowNew = !S.slow && !LS('slowAuto'); if (slowNew) { S.slow = true; saveS(); LS('slowAuto', 1); const el = $('#sSlow'); if (el) el.checked = true; }   /* 第一次貼小號：自動打開「更慢、更保守」（設定裡可以關） */
+      setTimeout(() => toast('已存好。App 還是先不登入，抓不到才用這個帳號' + (slowNew ? '；也幫你打開了「更慢、更保守」（設定裡可以關）' : '；一小時最多 30 次、一天 150 次'), 6000), 1200); }
     else setTimeout(() => toast(`是同一個帳號，先讓它休息到 ${fmtAt(igBlockAt())}，期間只用不登入的方式抓`, 6000), 1200);
   }
   return ok;
