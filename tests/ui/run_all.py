@@ -44,10 +44,19 @@ def ig_no_login(pw):   # IG 公開貼文：不帶登入、照片影片都抓到
     assert p.ev("__fj.items.length") == 2 and not p.ev("LS('hist')[0].lg"); p.close()
 
 @test
-def ig_rate_stops(pw):   # 小號被說太頻繁：只問 2 次（不登入 1、帳號 1）就全停
-    p = Page(pw, mock(cookieInfo="()=>'{\"has\":true}'", http=http_reply(json.dumps({"message": "Please wait a few minutes before you try again.", "status": "fail"}), 401)))
+def ig_rate_stops(pw):   # IG 說請稍候：不登入那條馬上停，不再改用 yt-dlp 或小號
+    p = Page(pw, mock(cookieInfo="()=>'{\"has\":true}'", http=http_reply(json.dumps({"message": "Please wait a few minutes before you try again.", "status": "fail"}), 401), job="s=>__calls.push('J')"))
     p.ev("['A1','A2','A3'].forEach(c=>enqueue('https://www.instagram.com/p/'+c+'/','best',null,{})); pump();"); p.wait(25000)
-    assert len(p.ev("__h")) == 2, p.ev("__h"); assert p.ev("igBlockAt()>Date.now() && (LS('igPubBlock')||0)>Date.now()"); p.close()
+    assert len(p.ev("__h")) == 1 and p.ev("__calls") == [], (p.ev("__h"), p.ev("__calls")); assert p.ev("(LS('igPubBlock')||0)>Date.now()"); p.close()
+
+@test
+def ig_burner_last(pw):   # 有小號：嵌入頁、yt-dlp（都不登入）都不行，最後才用小號；小號被說太頻繁就全停
+    p = Page(pw, mock(cookieInfo="()=>'{\"has\":true}'", http="(id,spec)=>{const o=JSON.parse(spec); __h.push([Date.now(),o.url,o.cookies||'']); const b=o.cookies?JSON.stringify({message:'Please wait a few minutes before you try again.',status:'fail'}):'<html>nothing</html>'; setTimeout(()=>onHttp(JSON.stringify({id,ok:true,status:o.cookies?401:200,body:b})),30)}",
+                      job="s=>{const o=JSON.parse(s); __calls.push('J'+o.cookies); setTimeout(()=>onDone(JSON.stringify({id:o.id,ok:false,msg:'Requested content is not available, rate-limit reached or login required'})),50)}"))
+    p.ev("['A1','A2'].forEach(c=>enqueue('https://www.instagram.com/p/'+c+'/','best',null,{})); pump();"); p.wait(55000)
+    h = p.ev("__h"); acc = [x for x in h if x[2] == 'instagram']
+    assert len(acc) == 1 and h.index(acc[0]) == len([x for x in h if x[0] <= acc[0][0]]) - 1 and p.ev("__calls.filter(x=>/^J/.test(x))") == ['J'], (h, p.ev("__calls"))
+    assert p.ev("igBlockAt()>Date.now() && (LS('igPubBlock')||0)>Date.now()"); p.close()
 
 @test
 def ig_story_needs_login(pw):   # 限時動態沒登入：不去問，直接說要登入
