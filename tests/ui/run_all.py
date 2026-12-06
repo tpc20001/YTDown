@@ -103,7 +103,9 @@ def ig_share_short(pw):   # IG /share/ 短網址：問一次轉址（不帶登�
     p = Page(pw, mock(http="(id,spec)=>{const u=JSON.parse(spec).url; __h.push(u); const sh=u.includes('/share/'); setTimeout(()=>onHttp(JSON.stringify({id,ok:true,status:sh?302:200,body:sh?'REDIRECT https://www.instagram.com/reel/REAL1/':%s})),30)}" % img,
                       fetchJob="s=>{window.__fj=JSON.parse(s); setTimeout(()=>onDone(JSON.stringify({id:__fj.id,ok:true,files:[{name:'a',uri:'x',mime:'image/jpeg'}]})),50)}"))
     p.ev("enqueue('https://www.instagram.com/share/reel/BAabc','best',null,{}); pump();"); p.wait(20000)
-    h = p.ev("__h"); assert len(h) == 2 and 'REAL1/embed' in h[1], h; assert p.ev("Q[0].state") == 'ok'; p.close()
+    h = p.ev("__h"); assert len(h) == 2 and 'REAL1/embed' in h[1], h; assert p.ev("Q[0].state") == 'ok'
+    p.ev("onShareBg('https://www.instagram.com/share/reel/BAxyz', true)"); p.wait(16000)   # 同一則換了分享碼再分享：轉址後發現下載過，略過
+    assert p.ev("Q[0].state") == 'cancel', p.ev("Q.map(j=>j.state)"); p.close()
 
 @test
 def ig_profile_no_login(pw):   # IG 帳號頁不登入：用公開資料看最新 12 則

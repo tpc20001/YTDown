@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.160';
+const UI_VER = 'YTD_UI_V0.1.161';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,8 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.160（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.161（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
+    'IG 分享的短網址（每次都不一樣）：轉成真正的貼文後再檢查一次，之前下載過的就略過',
     '一次抓很多：同一個網站一小時內超過 10 則後，間隔自動拉長、平均分散（例如 TikTok 變成約 70 秒一則；IG 不登入約 48 秒、小號約 96 秒），不會一口氣衝到上限',
     'IG 嵌入頁的文字說明也讀得到：當標題、可以複製；TikTok（高畫質來源）的文字說明也能複製',
     '紀錄「⋯」新增「複製文字」：IG 貼文的文字說明可以直接複製（像 Repost 類 App，轉貼時用）',
@@ -688,7 +689,7 @@ function markDone(u) { const k = urlKey(u), L = doneKeys().filter(x => x !== k);
 const isDone = u => doneKeys().includes(urlKey(u)) || u === LS('lastClip');
 // 剪貼簿只收支援的網站（避免複製到文章、別的連結就去解析）
 const goodUrl = u => siteOf(u) !== OTHER;
-function autoGo(u) { markDone(u); page('dl'); enqueue(u, S.quality, null, { sponsor: S.sponsor }); }
+function autoGo(u) { markDone(u); page('dl'); enqueue(u, S.quality, null, { sponsor: S.sponsor, auto: 1 }); }
 // 帳號／頻道／清單網址（一次會抓很多支）：自動下載不碰，放進網址框讓你自己決定
 const isListUrl = u => /tiktok\.com\/@[^/?#]+\/?(\?|#|$)/.test(u) || /youtube\.com\/(@[^/?#]+|channel\/|c\/|user\/)[^?#]*(\?|#|$)/.test(u) && !/\/(shorts|live)\//.test(u) || /youtube\.com\/playlist\?/.test(u);
 function igProfileOnly(u) {   // IG 帳號網址（不是貼文）／其他帳號清單：放進網址框讓你按，不自動去問
@@ -723,7 +724,7 @@ window.onShareBg = (t, inApp) => {
   const fresh = L.filter(u => !seenUrl(u));
   L.forEach(markDone);
   const grp = fresh.length > 1 ? newGrp() : '';
-  fresh.forEach(u => enqueue(u, S.quality, null, { sponsor: S.sponsor, grp, grpN: fresh.length }));
+  fresh.forEach(u => enqueue(u, S.quality, null, { sponsor: S.sponsor, grp, grpN: fresh.length, auto: 1 }));
   if (!fresh.length) say('這個之前下載過、或正在下載，略過');
   else { page('dl'); const m = fresh.length > 1 ? `已加入 ${fresh.length} 個` : '已加入下載'; grabFx(fresh.length, m); if (!inApp) say('⬇ YT Download ' + m); }
   setTimeout(() => call('bgDone'), 600);
@@ -769,7 +770,7 @@ function enqueue(url, q, inf, x) {
     playlist: !!(inf && inf.isList && sel.playlist), subs: !!(sel.subs && !['audio', 'mp3', 'thumb'].includes(q)), embed: !!(sel.embed && q !== 'thumb'),
     sponsor: !!(x.sponsor && st.k === 'YouTube' && q !== 'thumb'), chapters: !!(x.chapters && q !== 'thumb'), section: x.section || '',
     k: inf && inf.ok ? (inf.k || 0) : 0, state: 'wait', pct: 0, t: Date.now() };
-  j.uploader = inf && inf.ok ? (inf.uploader || '') : ''; j.uid = (inf && (inf.uid || (inf.ig && inf.ig.uid))) || ''; j.igData = (inf && inf.ig) || null; j.bulk = !!x.bulk; j.grp = x.grp || ''; j.grpN = x.grpN || 0; j.lst = !!x.lst;
+  j.uploader = inf && inf.ok ? (inf.uploader || '') : ''; j.uid = (inf && (inf.uid || (inf.ig && inf.ig.uid))) || ''; j.igData = (inf && inf.ig) || null; j.bulk = !!x.bulk; j.grp = x.grp || ''; j.grpN = x.grpN || 0; j.lst = !!x.lst; j.auto = !!x.auto;
   if (inf && inf.ok && inf.heights && inf.heights.length) j.res = resFor(q, inf.heights[0]);
   Q.unshift(j); drawCard(j); pump(); saveQ();
   if (!j.thumb && st.k === 'YouTube') { const v = (url.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/) || [])[1]; if (v) j.thumb = `https://i.ytimg.com/vi/${v}/mqdefault.jpg`; }   /* 不另外再問網站一次（以前會先解析一次再下載＝問兩次）；YouTube 縮圖網址可以直接算出來，標題下載時就有 */
@@ -845,6 +846,8 @@ async function igStart(j) {
     const d = j.igData || await (j.useAcc && igAccOk() ? igFetch(j.url) : igPub(j.url).catch(e => { if (igAccOk() && /IG_STORY/.test(String(e.message))) return igFetch(j.url); throw e; }));   // 順序：不登入嵌入頁 → yt-dlp（不登入）→ 最後才用小號；限時動態一定要登入
     if (!j.igWait) return;                       // 等的時候被取消了
     j.igWait = false; j.stage = '';
+    if (j.auto && /\/share\//.test(j.url) && d.code) { const cu = `https://www.instagram.com/p/${d.code}/`; if (seenUrl(cu) === 'had') { markDone(cu); toast('這則 IG 之前下載過了，略過', 2500); window.onDone(JSON.stringify({ id: j.pid, ok: false, msg: '已取消' })); return; } markDone(cu); }
+    if (/\/share\//.test(j.url) && d.code) j.url = `https://www.instagram.com/p/${d.code}/`;   /* 紀錄存真正的貼文網址，之後才認得出來 */   /* IG 分享的短網址每次都不一樣：轉成真正的貼文後再檢查一次有沒有下載過 */
     j.lg = !d.anon; j.cap = d.cap || '';   // 這則有沒有用到 IG 登入（紀錄裡會標出來）
     if (!j.title) j.title = d.title; if (!j.thumb) j.thumb = d.thumb; j.uploader = d.user || j.uploader; j.uid = d.uid || j.uid || ''; j.res = 0;
     const el = document.getElementById(j.id); if (el) el.dataset.st = '';
