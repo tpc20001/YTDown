@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.131';
+const UI_VER = 'YTD_UI_V0.1.132';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.131（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.132（12/6 不登入優先＋保護帳號）', [
+    '重開 App 後也記得 IG 上次什麼時候問過，第一則一樣會隔開，不會一打開就連問',
     '暫停到幾點寫得更清楚：今天只寫時間，一小時內再加「約幾分鐘」',
     '下載清單還沒拿到標題時，顯示好讀的名字（例如「TikTok @某人 的影片」「IG 貼文 ABC」）而不是一長串網址',
     'IG 預覽讀不到時不再馬上用另一種方式多問一次，按下載才會（而且會隔開）',
@@ -182,7 +183,7 @@ function igPk(code) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu
 //  · IG 一說「太頻繁／請稍候」→ 全部 IG 暫停 2 小時；說登入有問題 → 暫停到你重貼 sessionid
 //  · 暫停中完全不碰 IG，排隊的會自己等，不用一直按重試
 const IG_GAP = 10e3, IG_JIT = 10e3, IG_HOUR = 30, IG_DAY = 150, IG_COOL = 2 * 3600e3;   // 用登入（小號）：一天最多 150 次
-let igLast = 0;
+let igLast = (LS('igHitsD') || []).slice(-1)[0] || 0;   /* 重開 App 也記得上次什麼時候問過 */
 const igHitsDay = () => (LS('igHitsD') || []).filter(t => Date.now() - t < 86400e3);
 const igHits = () => igHitsDay().filter(t => Date.now() - t < 3600e3);
 const igBlockAt = () => LS('igBlock') || 0;               // 暫停到什麼時候（Infinity 存不進去，用很大的數字）
@@ -258,7 +259,7 @@ const igPubMemo = {};
 // 不用帳號的也要有禮貌：每次隔 6～12 秒、一小時最多 60 次；IG 一擋（429／要求登入）→ 這條暫停 30 分鐘
 const igPubDay = () => (LS('igPubHits') || []).filter(t => Date.now() - t < 86400e3);   // 不登入：一天最多 300 次
 const igPubHits = () => igPubDay().filter(t => Date.now() - t < 3600e3);
-let igPubLast = 0;
+let igPubLast = (LS('igPubHits') || []).slice(-1)[0] || 0;
 function igPubCool() { safeLog('Instagram（不登入）', '擋這台手機的網路，暫停 30 分鐘'); LS('igPubBlock', Date.now() + 30 * 60e3); toast('IG 暫時擋這台手機的網路：IG 先暫停 30 分鐘，會自己繼續（跟帳號無關）', 6000); }
 const igPubReadyAt = () => { const h = igPubHits(), d = igPubDay(); return Math.max(LS('igPubBlock') || 0, h.length >= 60 ? h[0] + 3600e3 : 0, d.length >= 300 ? d[0] + 86400e3 : 0, igPubLast + 6e3); };
 async function igPubGate() {
@@ -768,7 +769,7 @@ function pump() {
   }
   counts();
 }
-let igNext = 0, igCount = 0;
+let igNext = Math.max(igLast, igPubLast) + 10e3, igCount = 0;   /* 重開 App 後第一則 IG 也照樣隔開 */
 function igPace(j) {   // 每抓完一則 IG：隔 10～20 秒，每 10 則休息 5～10 分鐘；從帳號頁選的（資料已經有了，只抓圖片檔）隔 3～6 秒
   igCount++;
   const left = Q.some(x => x.state === 'wait' && x.site === 'Instagram');
