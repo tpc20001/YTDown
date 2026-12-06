@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.149';
+const UI_VER = 'YTD_UI_V0.1.150';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.149（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.150（12/6 不登入優先＋保護帳號）', [
+    '下載清單上方寫出排隊的大約多久內都會開始',
     'IG 預覽也不動用小號（限時動態例外）',
     'IG 嵌入頁回「請稍候」也算被擋：不登入那條馬上暫停，不再改用其他方式或小號去問',
     'IG 有貼小號時也更晚才用它：先試嵌入頁、再試 yt-dlp（都不登入），兩種都不行才用小號（限時動態例外）',
@@ -1133,6 +1134,11 @@ function slideTo(n, dir, fromAuto) {
 }
 const fmtWait = g => g >= 3600 ? `${Math.floor(g / 3600)} 小時${Math.round(g % 3600 / 60) ? ' ' + Math.round(g % 3600 / 60) + ' 分' : ''}` : g >= 60 ? Math.ceil(g / 60) + ' 分' : g + ' 秒';
 const capHit = s => { const [, cap] = gcfg(s); return cap && (gHits(s).length >= cap ? '（到了每小時上限）' : gDay(s).length >= cap * 6 ? '（到了今天的上限）' : ''); };
+function waitSec(j) {   // 這一則大約還要等幾秒才開始
+  const ahead = Math.max(0, [...Q].reverse().filter(x => x.state === 'wait' && x.site === j.site).indexOf(j));
+  if (j.site === 'Instagram') return Math.max(0, ((igCoolMsg() ? LS('igPubBlock') || 0 : igNextAt(j)) - Date.now()) / 1000) + ahead * (j.igData ? 6 : 18);
+  return Math.max(0, (gateAt(j.site) - Date.now()) / 1000) + ahead * gcfg(j.site)[0] * 1.3;
+}
 function waitShort(j) {   // 清單裡一行放得下的等待說明
   if (j.site === 'Instagram' && !netWait) { const m = igCoolMsg(); if (m) return '⏸ ' + m.replace(/（.*）/, '');
     const ahead = [...Q].reverse().filter(x => x.state === 'wait' && x.site === 'Instagram').indexOf(j), g = Math.round((igNextAt(j) - Date.now()) / 1000 + Math.max(0, ahead) * (j.igData ? 6 : 18));
@@ -1151,9 +1157,10 @@ function drawQueue() {
   const runN = L.filter(s => s.state === 'run').length, waitN = L.filter(s => s.state === 'wait').length, doneN = L.filter(bDone).length;
   if (box.dataset.key !== key) {
     box.dataset.key = key;
-    box.innerHTML = `<div class="ql-h">下載清單 <span class="mut small">${[runN ? runN + ' 個下載中' : '', waitN ? waitN + ' 個排隊' : '', doneN ? doneN + ' 個完成' : ''].filter(Boolean).join(' · ')}</span>${waitN ? '<div class="mut small" style="font-weight:400;flex-basis:100%;margin-top:2px">同一個網站會隔幾秒才抓下一個，避免被擋</div>' : ''}</div>`
+    box.innerHTML = `<div class="ql-h">下載清單 <span class="mut small">${[runN ? runN + ' 個下載中' : '', waitN ? waitN + ' 個排隊' : '', doneN ? doneN + ' 個完成' : ''].filter(Boolean).join(' · ')}</span>${waitN ? '<div class="mut small" id="qlEta" style="font-weight:400;flex-basis:100%;margin-top:2px"></div>' : ''}</div>`
       + L.map((s, i) => `<div class="ql ${s.state}" data-id="${s.id}"><span class="ql-i">${i + 1}</span>${thumbImg(s.thumb, 'ql-t')}<div class="ql-b"><div class="ql-n">${esc(s.title || urlName(s.url))}</div><div class="ql-m"><span class="badge">${esc(s.ab)}</span><span class="ql-s"></span></div><div class="bar"><i></i></div></div>${bDone(s) ? '' : '<button class="btn sm ghost" data-a="cancel" type="button">取消</button>'}</div>`).join('');
   }
+  const eta = $('#qlEta'); if (eta) { const g = Math.round(Math.max(0, ...L.filter(s => s.state === 'wait').map(waitSec))); eta.textContent = (g > 20 ? `排隊的大約 ${fmtWait(g)}內都會開始 · ` : '') + '同一個網站會隔幾秒才抓下一個，避免被擋'; }
   L.forEach(s => {
     const r = box.querySelector(`[data-id="${s.id}"]`); if (!r) return;
     r.querySelector('.bar i').style.width = (s.state === 'run' ? Math.max(2, s.pct) : bDone(s) ? 100 : 0) + '%';
