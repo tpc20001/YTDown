@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.154';
+const UI_VER = 'YTD_UI_V0.1.155';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,8 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.154（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.155（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
+    '紀錄「⋯」新增「複製文字」：IG 貼文的文字說明可以直接複製（像 Repost 類 App，轉貼時用）',
     '設定「保護你的帳號」說明更新成目前的做法',
     'IG 正在擋這台手機的網路時，小號也一起等，不會改用小號去問',
     'IG 帳號頁 15 分鐘內再打開同一個帳號，用剛剛讀到的，不再問 IG',
@@ -161,7 +162,8 @@ const qLabel = m => { const q = QUALS.find(x => x[0] == m); return q ? q[1] : (m
 const resFor = (q, max) => !max ? 0 : isNaN(+q) ? (q === 'best' ? max : 0) : Math.min(+q, max);
 const qShow = (q, res) => ['audio', 'mp3', 'thumb'].includes(q) || !res ? qLabel(q) : (q === 'best' ? '最好 ' : '') + res + 'p';
 const thumbImg = (src, cls) => src ? `<img class="${cls || 'thumb'}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="${cls || 'thumb'}"></div>`;
-function copyText(t) { if (has('copy')) { N.copy(t); toast('已複製'); return; } try { navigator.clipboard.writeText(t).then(() => toast('已複製'), () => toast('複製失敗')); } catch (e) { toast('複製失敗'); } }
+function copyText(t) { urlsIn(t).forEach(markDone);   /* 自己複製的網址：回到 App 時不要又被當成新網址去下載 */
+  if (has('copy')) { N.copy(t); toast('已複製'); return; } try { navigator.clipboard.writeText(t).then(() => toast('已複製'), () => toast('複製失敗')); } catch (e) { toast('複製失敗'); } }
 function parseTime(t) { t = String(t || '').trim(); if (!t) return null; if (/^\d+(\.\d+)?$/.test(t)) return +t; const p = t.split(':').map(Number); if (p.some(isNaN)) return NaN; return p.reduce((a, b) => a * 60 + b, 0); }
 function splitArgs(s) { const out = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m; while ((m = re.exec(s || ''))) out.push(m[1] ?? m[2] ?? m[3]); const r = []; for (let i = 0; i < out.length; i++) { if (out[i].startsWith('-') && out[i + 1] !== undefined && !out[i + 1].startsWith('-')) { r.push([out[i], out[i + 1]]); i++; } else r.push([out[i]]); } return r; }
 const toBytes = t => { const m = String(t || '').match(/([\d.]+)\s*([KMGT]?)i?B/i); return m ? +m[1] * Math.pow(1024, ' KMGT'.indexOf(m[2].toUpperCase())) : 0; };
@@ -755,7 +757,7 @@ window.onShortcut = k => {
 // =====================================================================
 const Q = [];
 let seq = 0;
-const KEEP = ['id', 'pid', 'url', 'q', 'site', 'ab', 'title', 'thumb', 'playlist', 'subs', 'embed', 'sponsor', 'chapters', 'section', 'k', 'state', 'pct', 'files', 'msg', 't', 'took', 'res', 'uploader', 'bulk', 'uid', 'hdSrc', 'doneAt', 'grp', 'grpN', 'badSaved', 'revive', 'ck', 'rl', 'noAnon', 'lg', 'nt', 'tr', 'useAcc'];
+const KEEP = ['id', 'pid', 'url', 'q', 'site', 'ab', 'title', 'thumb', 'playlist', 'subs', 'embed', 'sponsor', 'chapters', 'section', 'k', 'state', 'pct', 'files', 'msg', 't', 'took', 'res', 'uploader', 'bulk', 'uid', 'hdSrc', 'doneAt', 'grp', 'grpN', 'badSaved', 'revive', 'ck', 'rl', 'noAnon', 'lg', 'nt', 'tr', 'useAcc', 'cap'];
 function saveQ() { LS('queue', Q.slice(0, 60).map(j => { const o = {}; KEEP.forEach(k => o[k] = j[k]); return o; })); }
 function enqueue(url, q, inf, x) {
   x = x || {};
@@ -840,7 +842,7 @@ async function igStart(j) {
     const d = j.igData || await (j.useAcc && igAccOk() ? igFetch(j.url) : igPub(j.url).catch(e => { if (igAccOk() && /IG_STORY/.test(String(e.message))) return igFetch(j.url); throw e; }));   // 順序：不登入嵌入頁 → yt-dlp（不登入）→ 最後才用小號；限時動態一定要登入
     if (!j.igWait) return;                       // 等的時候被取消了
     j.igWait = false; j.stage = '';
-    j.lg = !d.anon;   // 這則有沒有用到 IG 登入（紀錄裡會標出來）
+    j.lg = !d.anon; j.cap = d.cap || '';   // 這則有沒有用到 IG 登入（紀錄裡會標出來）
     if (!j.title) j.title = d.title; if (!j.thumb) j.thumb = d.thumb; j.uploader = d.user || j.uploader; j.uid = d.uid || j.uid || ''; j.res = 0;
     const el = document.getElementById(j.id); if (el) el.dataset.st = '';
     drawCard(j);
@@ -1429,7 +1431,7 @@ function saveHist(j) {
       LS('hist', H.slice(0, 1500)); return;
     }
     const g = { t: Date.now(), u: j.url, us: [j.url], grp: j.grp, grpN: j.grpN || 1, title0: j.title, thumb: j.thumb, site: j.site, ab: j.ab, q: j.q, res: 0, uploader: j.uploader || '', uid: j.uid || '', lg: !!(j.ck || j.lg),
-      ok, nOk: ok ? 1 : 0, nBad: ok ? 0 : 1, msg: ok ? '' : (j.title || j.url) + '：' + (j.msg || '失敗'), files: (j.files || []).slice(0, 800) };
+      ok, nOk: ok ? 1 : 0, nBad: ok ? 0 : 1, msg: ok ? '' : (j.title || j.url) + '：' + (j.msg || '失敗'), files: (j.files || []).slice(0, 800), cap: (j.cap || '').slice(0, 2200) };
     g.title = grpTitle(g); H.unshift(g); LS('hist', H.slice(0, 1500)); return;
   }
   const old = H.findIndex(x => !x.grp && !x.ok && x.u === j.url); if (old >= 0) H.splice(old, 1);   // 重試：舊的失敗紀錄換掉，不留兩筆
@@ -1463,7 +1465,7 @@ function drawHist() {
       ${strip}
       ${h.gone ? '<div class="st mut">檔案已刪除</div>' : h.ok && !(h.grp && h.nBad) ? '' : `<div class="st">${esc((h.grp ? h.msg : (m => h.title && m.startsWith(h.title + '：') ? m.slice(h.title.length + 1) : m)(String(h.msg || ''))) || '失敗')}</div>`}
       ${hAsk === h.i ? `<div class="ask"><span>刪掉手機裡的檔案？刪了就找不回來。</span><button class="btn sm danger" data-a="delYes" type="button">刪掉</button><button class="btn sm ghost" data-a="delNo" type="button">取消</button></div>` : ''}
-      <div class="acts">${h.ok && f && !h.gone ? '<button class="btn ghost" data-a="share" type="button">分享</button>' : '<button class="btn ghost" data-a="again" type="button">再下載</button>'}<button class="btn ghost" data-a="menu" type="button" aria-label="更多">⋯</button>${hMenu === h.i ? `${h.ok && f && !h.gone ? '<button class="btn ghost" data-a="again" type="button">再下載</button>' : ''}<button class="btn ghost" data-a="copy" type="button">複製連結</button>${h.ok && f && !h.gone ? '<button class="btn ghost" data-a="delFile" type="button">刪檔案</button>' : ''}<button class="btn ghost" data-a="del" type="button">刪紀錄</button>` : ''}</div>
+      <div class="acts">${h.ok && f && !h.gone ? '<button class="btn ghost" data-a="share" type="button">分享</button>' : '<button class="btn ghost" data-a="again" type="button">再下載</button>'}<button class="btn ghost" data-a="menu" type="button" aria-label="更多">⋯</button>${hMenu === h.i ? `${h.ok && f && !h.gone ? '<button class="btn ghost" data-a="again" type="button">再下載</button>' : ''}<button class="btn ghost" data-a="copy" type="button">複製連結</button>${h.cap ? '<button class="btn ghost" data-a="copyCap" type="button">複製文字</button>' : ''}${h.ok && f && !h.gone ? '<button class="btn ghost" data-a="delFile" type="button">刪檔案</button>' : ''}<button class="btn ghost" data-a="del" type="button">刪紀錄</button>` : ''}</div>
     </div></div>`;
   }).join('') + (bottomNew ? '' : moreBtn) : `<p class="empty">${H.length ? '沒有符合的紀錄' : '還沒有下載紀錄'}</p>`;
   const hm = $('#hMore'); if (hm) hm.onclick = () => {
@@ -1484,6 +1486,7 @@ $('#hist').onclick = e => {
   else if (a === 'menu') { hMenu = hMenu === i ? -1 : i; drawHist(); }
   else if (a === 'again') { page('dl'); addUrls(hUrls(h).join('\n')); }
   else if (a === 'copy') copyText(hUrls(h).join('\n'));
+  else if (a === 'copyCap') copyText(h.cap);   /* IG 貼文的文字說明（像 Repost 類 App 一樣，轉貼時用） */
   else if (a === 'del') { H.splice(i, 1); LS('hist', H); hAsk = -1; drawHist(); }
   else if (a === 'delFile') { hAsk = i; drawHist(); }
   else if (a === 'delNo') { hAsk = -1; drawHist(); }
