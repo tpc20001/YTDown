@@ -185,6 +185,18 @@ def retry_cap(pw):   # 一則最多自動重試 4 次（YouTube 有 5 種方式�
     p.ev("S.ytFast=false; enqueue('https://www.youtube.com/watch?v=dQw4w9WgXcQ','best',null,{}); pump();"); p.wait(40000)
     c = p.ev("__calls"); assert len(c) == 5 and p.ev("Q[0].state") == 'bad', (len(c), p.ev("Q[0].state")); p.close()
 
+@test
+def ig_profile_dl_no_extra(pw):   # IG 帳號頁（不登入）下載單張照片：不用每則再問 IG；多張的才再讀
+    nodes = [{"node": {"shortcode": "S%d" % i, "display_url": "https://cdn/a.jpg", "is_video": False, "__typename": "GraphImage"}} for i in range(2)]
+    nodes.append({"node": {"shortcode": "CAR", "display_url": "https://cdn/c.jpg", "is_video": False, "__typename": "GraphSidecar"}})
+    body = json.dumps({"data": {"user": {"id": "77", "is_private": False, "edge_owner_to_timeline_media": {"count": 3, "edges": nodes}}}})
+    p = Page(pw, mock(http=http_reply(body), fetchJob="s=>{const o=JSON.parse(s); __calls.push('F'+o.items.length); setTimeout(()=>onDone(JSON.stringify({id:o.id,ok:true,files:[{name:'a.jpg',uri:'x',mime:'image/jpeg'}]})),30)}"))
+    p.ev("openIg('demo')"); p.wait(2500)
+    p.ev("IGP.sel = new Set(['S0','S1','CAR']); $('#igDl').click()"); p.wait(25000)
+    f = p.ev("__calls.filter(x=>/^F/.test(x))"); urls = [x[1] for x in p.ev("__h")]
+    assert f[:2] == ['F1', 'F1'], (f, urls)
+    assert sum('web_profile_info' in u for u in urls) == 1 and sum('/p/S' in u for u in urls) == 0 and any('/p/CAR' in u for u in urls), urls; p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:

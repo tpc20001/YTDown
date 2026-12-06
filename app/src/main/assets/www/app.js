@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.142';
+const UI_VER = 'YTD_UI_V0.1.143';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.142（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.143（12/6 不登入優先＋保護帳號）', [
+    'IG 帳號頁（不登入）選好要下載的：單張照片、有影片網址的直接下載，不用每則再問 IG 一次（12 則從 13 次變 1 次）；只有多張的才再讀',
     '一則最多自動重試 4 次（換方式、改用登入、網路不穩都算在內），之後就停下來顯示失敗，不會一直重問',
     '網路斷掉造成的失敗：不再換下載方式（以前會一直換方式重問），改成等 30／60／90 秒用同一方式再試',
     '自動下載（剪貼簿、分享）不再先解析一次才下載，每則只問網站一次；YouTube 縮圖直接算出來',
@@ -751,7 +752,7 @@ function enqueue(url, q, inf, x) {
     playlist: !!(inf && inf.isList && sel.playlist), subs: !!(sel.subs && !['audio', 'mp3', 'thumb'].includes(q)), embed: !!(sel.embed && q !== 'thumb'),
     sponsor: !!(x.sponsor && st.k === 'YouTube' && q !== 'thumb'), chapters: !!(x.chapters && q !== 'thumb'), section: x.section || '',
     k: inf && inf.ok ? (inf.k || 0) : 0, state: 'wait', pct: 0, t: Date.now() };
-  j.uploader = inf && inf.ok ? (inf.uploader || '') : ''; j.uid = (inf && (inf.uid || (inf.ig && inf.ig.uid))) || ''; j.igData = (inf && inf.ig) || null; j.bulk = !!x.bulk; j.grp = x.grp || ''; j.grpN = x.grpN || 0;
+  j.uploader = inf && inf.ok ? (inf.uploader || '') : ''; j.uid = (inf && (inf.uid || (inf.ig && inf.ig.uid))) || ''; j.igData = (inf && inf.ig) || null; j.bulk = !!x.bulk; j.grp = x.grp || ''; j.grpN = x.grpN || 0; j.lst = !!x.lst;
   if (inf && inf.ok && inf.heights && inf.heights.length) j.res = resFor(q, inf.heights[0]);
   Q.unshift(j); drawCard(j); pump(); saveQ();
   if (!j.thumb && st.k === 'YouTube') { const v = (url.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/) || [])[1]; if (v) j.thumb = `https://i.ytimg.com/vi/${v}/mqdefault.jpg`; }   /* 不另外再問網站一次（以前會先解析一次再下載＝問兩次）；YouTube 縮圖網址可以直接算出來，標題下載時就有 */
@@ -954,6 +955,7 @@ window.onDone = s => {
     j.nt = (j.nt || 0) + 1; if (!['Telegram', 'Instagram'].includes(j.site)) LS('gNext', Object.assign(gGet('gNext'), { [j.site]: Math.max(gGet('gNext')[j.site] || 0, Date.now() + 30e3 * j.nt) })); else igNext = Math.max(igNext, Date.now() + 30e3 * j.nt);
     requeue('網路不穩，等一下再試…'); return; }
   if (more && !p.ok && j.fast && !j.noFast && !j.stop && p.msg !== '已取消' && !/Private|unavailable|removed|No space/i.test(p.msg || '')) { j.noFast = true; requeue('多線下載失敗，等一下改回一般方式…'); return; }
+  if (more && !p.ok && !j.stop && p.msg !== '已取消' && j.site === 'Instagram' && j.lst && j.igData) { j.lst = false; j.igData = null; requeue('檔案網址過期了，等一下重新讀這則…'); return; }   /* 帳號頁拿到的網址會過期：照閘門重讀一次 */
   if (more && !p.ok && j.hdSrc && !j.stop && p.msg !== '已取消') { j.hdSrc = false; j.noHd = true; requeue('等一下改用原本方式…'); return; }   // 高畫質來源抓失敗：改回原本方式
   if (more && !p.ok && !j.stop && p.msg !== '已取消' && j.k + 1 < triesFor(j.url).length && !RATE_RE.test(p.msg || '') && !/Private|unavailable|removed|Unsupported|No space|login|cookies|資料夾/i.test(p.msg || '')) {
     j.k++; requeue(`等一下換方式重試（${j.k + 1}/${triesFor(j.url).length}）…`); return;
@@ -1749,7 +1751,8 @@ async function igMore() {
       if (u) {
       IGP.uid = String(u.id || ''); IGP.total = (u.edge_owner_to_timeline_media && u.edge_owner_to_timeline_media.count) || 0; IGP.priv = !!u.is_private;
       const done = new Set((LS('hist') || []).filter(h => h.ok && !h.gone).flatMap(h => hUrls(h)).map(x => (igCode(x) || {}).code).filter(Boolean));
-      const batch = ((u.edge_owner_to_timeline_media || {}).edges || []).map(e => { try { return Object.assign(igParseV1(Object.assign({ owner: { username: me, id: u.id } }, e.node)), { list: true }); } catch (x) { return null; } }).filter(Boolean);
+      const batch = ((u.edge_owner_to_timeline_media || {}).edges || []).map(e => { try { const n = e.node, sc = n.__typename === 'GraphSidecar' || n.product_type === 'carousel_container', full = (!sc || ((n.edge_sidecar_to_children || {}).edges || []).length) && (!n.is_video || n.video_url);
+          return Object.assign(igParseV1(Object.assign({ owner: { username: me, id: u.id } }, n)), full ? { lst: true } : { list: true });   /* 資料已經完整（單張照片、有影片網址）：下載時不用再問 IG */ } catch (x) { return null; } }).filter(Boolean);
       batch.forEach(p => { p.had = done.has(p.code); IGP.posts.push(p); if (!p.had) IGP.sel.add(p.code); });
       igDraw(batch); IGP.more = igAccOk() && (IGP.total > batch.length || IGP.priv); igStat();
       msg = igAccOk() ? (batch.length ? `先用不登入的方式載入最新 ${batch.length} 則；要更多再按「繼續載入」（會用小號）` : '') : IGP.priv ? '這是私人帳號，不登入看不到' : batch.length ? `不登入看得到最新 ${batch.length} 則（共 ${IGP.total} 則）；要看更多才需要貼小號的代碼` : '這個帳號沒有公開貼文';
@@ -1793,7 +1796,7 @@ $('#igDl').onclick = () => {
   const L = IGP.posts.filter(p => IGP.sel.has(p.code)); if (!L.length) return;
   const who = IGP.user;
   const grp = L.length > 1 ? newGrp() : '';
-  L.forEach(p => enqueue(`https://www.instagram.com/p/${p.code}/`, 'best', { ok: true, title: p.title, thumb: p.thumb, uploader: p.user || who, uid: p.uid || IGP.uid, ig: p.list ? null : p, heights: [] }, { bulk: true, grp, grpN: L.length }));   // 不登入看到的清單資料不完整：每則下載時再照閘門抓完整的
+  L.forEach(p => enqueue(`https://www.instagram.com/p/${p.code}/`, 'best', { ok: true, title: p.title, thumb: p.thumb, uploader: p.user || who, uid: p.uid || IGP.uid, ig: p.list ? null : p, heights: [] }, { bulk: true, grp, grpN: L.length, lst: !!p.lst }));   // 不登入看到的清單資料不完整：每則下載時再照閘門抓完整的
   igClose(); page('dl'); toast(`已加入 ${L.length} 則，會照順序下載`, 3500);
 };
 
