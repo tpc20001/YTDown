@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.163';
+const UI_VER = 'YTD_UI_V0.1.164';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,8 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.163（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.164（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
+    'IG 貼代碼的說明更新成目前的做法',
     'IG 任何原因回去重新排隊，一律至少隔 8 秒才再問（保險）',
     '第一次貼 IG 小號時，自動打開「更慢、更保守」（之後在設定裡可以關）',
     'IG 分享的短網址（每次都不一樣）：轉成真正的貼文後再檢查一次，之前下載過的就略過',
@@ -1541,7 +1542,7 @@ function drawSites() {
       ${logged ? `<span class="ok-t"> · 已登入 ${fmtTime(c.time)}</span>` : ''}<span class="site-d" style="display:block">${esc(s.note)}</span></span>
       <span class="site-acts">${s.tg && has('tgInfo') ? (tgS.state === 'ready' ? '<button class="btn sm ghost" data-a="tgOut" type="button">登出</button>' : '<button class="btn sm" data-a="tgOpen" type="button">登入</button>') : ''}${s.ck && canLogin ? (logged ? '<button class="btn sm ghost" data-a="code" type="button">重貼</button><button class="btn sm ghost" data-a="logout" type="button">登出</button>' : (s.codeOnly ? '<button class="btn sm" data-a="code" type="button">貼代碼</button>' : '<button class="btn sm" data-a="login" type="button">登入</button><button class="btn sm ghost" data-a="code" type="button">貼代碼</button>')) : ''}</span></div>
       ${s.tg && tgOpen && has('tgInfo') && tgS.state !== 'ready' ? tgBox() : ''}${s.tg && tgS.state === 'ready' ? `<div class="mut small" style="padding:0 4px">已登入 Telegram${tgS.me ? '：' + esc(tgS.me) : ''}</div>` : ''}
-      ${codeFor === i ? `<div class="codebox" data-i="${i}"><span class="mut small">${s.ck === 'instagram' ? '⚠ 建議用小號，主帳號不要貼（App 會先不登入，抓不到才用；一小時最多 30 次）。電腦 Chrome 登入 IG → 按 F12 → Application（應用程式）→ 左邊 Cookies → https://www.instagram.com，找到下面三個名稱，各複製 Value 貼進去（三個都要）。' : CK_CODE[s.ck] ? `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Application（應用程式）→ 左邊 Cookies → 找到 <b>${CK_CODE[s.ck]}</b>，複製它的 Value 貼到這裡。也可以貼整串「名稱=值; 名稱=值」。` : `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Network → 點任一個請求 → 把 Cookie 那一整串貼到這裡（名稱=值; 名稱=值）。`}</span>
+      ${codeFor === i ? `<div class="codebox" data-i="${i}"><span class="mut small">${s.ck === 'instagram' ? '⚠ 建議用小號，主帳號不要貼（App 會先試兩種不登入的方式，都不行才用；一小時最多 30 次；第一次貼會自動打開「更慢、更保守」）。電腦 Chrome 登入 IG → 按 F12 → Application（應用程式）→ 左邊 Cookies → https://www.instagram.com，找到下面三個名稱，各複製 Value 貼進去（三個都要）。' : CK_CODE[s.ck] ? `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Application（應用程式）→ 左邊 Cookies → 找到 <b>${CK_CODE[s.ck]}</b>，複製它的 Value 貼到這裡。也可以貼整串「名稱=值; 名稱=值」。` : `電腦瀏覽器登入 ${esc(s.k)} → 按 F12 → Network → 點任一個請求 → 把 Cookie 那一整串貼到這裡（名稱=值; 名稱=值）。`}</span>
         ${s.ck === 'instagram' ? IG_CK.map(([k, t]) => `<label class="ckf"><b>${k}</b><small>${t}</small><input id="ck_${k}" type="text" autocomplete="off" spellcheck="false" placeholder="貼上 ${k} 的 Value"></label>`).join('') : `<input id="codeIn" type="text" autocomplete="off" spellcheck="false" placeholder="${CK_CODE[s.ck] ? '貼上 ' + CK_CODE[s.ck] + ' 的值' : '貼上整串 Cookie'}">`}
         <div class="row"><button class="btn sm primary" data-a="codeSave" type="button">儲存</button><button class="btn sm ghost" data-a="codeNo" type="button">取消</button></div></div>` : ''}`;
   }).join('');
