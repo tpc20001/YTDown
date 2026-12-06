@@ -173,6 +173,12 @@ def slow_mode(pw):   # 更慢模式：間隔加倍、上限減半、一次一個
     p.ev("LS('igPubHits', Array.from({length:30},(_, i)=>Date.now()-1000*i).reverse())")
     assert p.ev("igPubReadyAt() > Date.now() + 3000e3"); p.close()
 
+@test
+def net_error_waits(pw):   # 網路斷了：不換方式，等 30 秒同一方式再試
+    p = Page(pw, mock(job="s=>{const o=JSON.parse(s); __calls.push([Date.now(), o.args.length]); setTimeout(()=>onDone(JSON.stringify({id:o.id,ok:false,msg:'<urlopen error [Errno 101] Network is unreachable>'})),50)}"))
+    p.ev("enqueue('https://vimeo.com/123456','best',null,{}); pump();"); p.wait(3000)
+    c = p.ev("__calls"); assert len(c) == 1 and p.ev("Q[0].state") == 'wait' and p.ev("Q[0].k") == 0 and p.ev("gateAt('Vimeo') - Date.now()") > 25e3, c; p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:
