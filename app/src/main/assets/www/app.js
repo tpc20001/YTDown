@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.162';
+const UI_VER = 'YTD_UI_V0.1.163';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,8 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.162（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.163（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
+    'IG 任何原因回去重新排隊，一律至少隔 8 秒才再問（保險）',
     '第一次貼 IG 小號時，自動打開「更慢、更保守」（之後在設定裡可以關）',
     'IG 分享的短網址（每次都不一樣）：轉成真正的貼文後再檢查一次，之前下載過的就略過',
     '一次抓很多：同一個網站一小時內超過 10 則後，間隔自動拉長、平均分散（例如 TikTok 變成約 70 秒一則；IG 不登入約 48 秒、小號約 96 秒），不會一口氣衝到上限',
@@ -925,7 +926,8 @@ const RATE_RE = /HTTP Error 429|Too Many Requests|rate.?limit|Please wait a few|
 const LOGIN_RE = /log ?in|sign in|cookies|private|confirm your age|age.?restricted|members.?only|登入|登录/i;
 // 先不登入：這些網站第一次一律不帶你的登入，真的要登入（私人、年齡限制）才用（Bilibili／niconico 不登入畫質會變差，照舊帶）
 const LOGIN_LAST = s => !['Bilibili', 'niconico'].includes(s);
-function requeueJob(j, st) { j.state = 'wait'; j.stage = st || ''; drawCard(j); saveQ(); pump(); }   // 重試也要排隊（照閘門的間隔），不馬上再問
+function requeueJob(j, st) { if (j.site === 'Instagram') igNext = Math.max(igNext, Date.now() + 8e3);   /* IG 重排一律至少隔 8 秒 */
+  j.state = 'wait'; j.stage = st || ''; drawCard(j); saveQ(); pump(); }   // 重試也要排隊（照閘門的間隔），不馬上再問
 function startJob(j) {
   if (!['Telegram', 'Instagram'].includes(j.site)) gateHit(j.site);
   if (j.site === 'Telegram' && has('tgJob') && tgReady() && !j.noTg) { tgStartJob(j); return; }
