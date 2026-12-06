@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.145';
+const UI_VER = 'YTD_UI_V0.1.146';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.145（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.146（12/6 不登入優先＋保護帳號）', [
+    '手動貼 TikTok、FB、X、抖音、小紅書、微博的單則網址：不先解析（以前預覽問一次、下載再問一次），按下載才問一次',
     'IG 帳號頁（不登入）選好要下載的：單張照片、有影片網址的直接下載，不用每則再問 IG 一次（12 則從 13 次變 1 次）；只有多張的才再讀',
     '一則最多自動重試 4 次（換方式、改用登入、網路不穩都算在內），之後就停下來顯示失敗，不會一直重問',
     '網路斷掉造成的失敗：不再換下載方式（以前會一直換方式重問），改成等 30／60／90 秒用同一方式再試',
@@ -574,6 +575,7 @@ function probe(u, k) {
     return;
   }
   if (!has('probe')) { info = null; drawPreview(); return; }
+  if (gcfg(siteOf(u).k)[3] === 1 && !isListUrl(u) && !/\/(playlist|lists?|album|collection)s?\b/i.test(u)) { info = { ok: true, url: u, title: urlName(u), heights: [], lite: true }; drawPreview(); drawQual(); return; }   /* 嚴格的網站（同時只抓一個的）：預覽不先問，按下載才問一次 */
   const ps = siteOf(u).k, w = gateAt(ps) - Date.now(), me2 = probeId;   // 預覽也算一次，照同一個閘門
   if (w > 20e3) { info = { err: (gateMsg(ps) || `${ps} 剛問過好幾次，先不預覽`) + '。直接按下載會自己排隊。', url: u }; drawPreview(); drawQual(); return; }
   setTimeout(() => { if (probeId !== me2) return; gateHit(ps); N.probe(probeId, u, probeSpec(u, k)); }, Math.max(0, w));
@@ -749,7 +751,7 @@ function saveQ() { LS('queue', Q.slice(0, 60).map(j => { const o = {}; KEEP.forE
 function enqueue(url, q, inf, x) {
   x = x || {};
   const st = siteOf(url);
-  const j = { id: 'j' + Date.now() + '_' + (seq++), url, q, site: st.k, ab: st.ab, title: inf && inf.ok ? inf.title : '', thumb: inf && inf.ok ? inf.thumb : '',
+  const j = { id: 'j' + Date.now() + '_' + (seq++), url, q, site: st.k, ab: st.ab, title: inf && inf.ok && !inf.lite ? inf.title : '', thumb: inf && inf.ok ? inf.thumb : '',
     playlist: !!(inf && inf.isList && sel.playlist), subs: !!(sel.subs && !['audio', 'mp3', 'thumb'].includes(q)), embed: !!(sel.embed && q !== 'thumb'),
     sponsor: !!(x.sponsor && st.k === 'YouTube' && q !== 'thumb'), chapters: !!(x.chapters && q !== 'thumb'), section: x.section || '',
     k: inf && inf.ok ? (inf.k || 0) : 0, state: 'wait', pct: 0, t: Date.now() };
