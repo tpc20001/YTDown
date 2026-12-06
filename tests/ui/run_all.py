@@ -111,7 +111,8 @@ def ig_profile_no_login(pw):   # IG 帳號頁不登入：用公開資料看最�
     body = json.dumps({"data": {"user": {"id": "77", "is_private": False, "edge_owner_to_timeline_media": {"count": 99, "edges": nodes}}}})
     p = Page(pw, mock(http=http_reply(body)))
     p.ev("openIg('demo')"); p.wait(3000)
-    assert p.ev("IGP.posts.length") == 12 and p.ev("__h[0][2]") == '' and 'web_profile_info' in p.ev("__h[0][1]"); p.close()
+    assert p.ev("IGP.posts.length") == 12 and p.ev("__h[0][2]") == '' and 'web_profile_info' in p.ev("__h[0][1]")
+    p.ev("igClose(); openIg('demo')"); p.wait(1500); assert len(p.ev("__h")) == 1 and p.ev("IGP.posts.length") == 12, p.ev("__h"); p.close()   # 再打開同一個：不再問
 
 @test
 def tiktok_hd_fallback(pw):   # TikTok 高畫質來源找不到：隔開再改用一般方式

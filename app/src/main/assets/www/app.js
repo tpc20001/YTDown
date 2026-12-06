@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.151';
+const UI_VER = 'YTD_UI_V0.1.152';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,8 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.151（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.152（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
+    'IG 帳號頁 15 分鐘內再打開同一個帳號，用剛剛讀到的，不再問 IG',
     '一次好幾個全部都在等的時候，總進度寫「排隊中／暫停中」，不再顯示大大的 0%',
     'IG 預覽也不動用小號（限時動態例外）',
     'IG 嵌入頁回「請稍候」也算被擋：不登入那條馬上暫停，不再改用其他方式或小號去問',
@@ -1758,12 +1759,15 @@ async function igMore() {
       $('#igMsg').textContent = '讀取公開資料中…（不用登入）';
       let u = null;
       try {
+        const mk = 'prof:' + me.toLowerCase(), m0 = igPubMemo[mk];
+        if (m0 && Date.now() - m0.t < 15 * 60e3) u = m0.u; else {   /* 15 分鐘內再打開同一個帳號：用剛剛讀到的，不再問 */
         await igPubGate();
         const r = await httpReq({ url: 'https://www.instagram.com/api/v1/users/web_profile_info/?username=' + encodeURIComponent(me), cookies: '', headers: IG_PUB_HDR });
-        if (r.status === 429 || /^REDIRECT/.test(r.body || '') || (r.status >= 300 && r.status < 400)) { igPubCool(); throw new Error('IG_COOL'); }
+        if (r.status === 429 || /^REDIRECT/.test(r.body || '') || (r.status >= 300 && r.status < 400) || (r.status >= 400 && /Please wait a few|Too Many Requests/i.test(String(r.body || '').slice(0, 2000)))) { igPubCool(); throw new Error('IG_COOL'); }
         try { u = (JSON.parse(r.body || '{}').data || {}).user; } catch (e) {}
+        if (u) igPubMemo[mk] = { t: Date.now(), u }; }
         if (!u) throw new Error('IG_NOUSER');
-      } catch (e) { if (!igAccOk()) throw e; u = null; }   // 有小號：公開的讀不到就改用小號（下面那段）
+      } catch (e) { if (!igAccOk() || /IG_COOL/.test(String(e.message))) throw e; u = null; }   // 有小號：公開的讀不到就改用小號（下面那段）；IG 正在擋這台手機時不改用
       if (u) {
       IGP.uid = String(u.id || ''); IGP.total = (u.edge_owner_to_timeline_media && u.edge_owner_to_timeline_media.count) || 0; IGP.priv = !!u.is_private;
       const done = new Set((LS('hist') || []).filter(h => h.ok && !h.gone).flatMap(h => hUrls(h)).map(x => (igCode(x) || {}).code).filter(Boolean));
