@@ -173,7 +173,9 @@ def gate_backoff_and_daycap(pw):   # 6 小時內第二次被說太頻繁：暫�
     p.ev("gateCool('TikTok')"); b = p.ev("gGet('gBlock').TikTok - Date.now()")
     assert 29*60e3 < a < 31*60e3 and 59*60e3 < b < 61*60e3, (a, b)
     p.ev("const t=Date.now()-2*3600e3; LS('gBlock',{}); LS('gNext',{}); LS('gHits',{TikTok:Array.from({length:240},(_, i)=>t+i)})")
-    assert p.ev("gateAt('TikTok') > Date.now() + 20*3600e3") and p.ev("gHits('TikTok').length") == 0; p.close()
+    assert p.ev("gateAt('TikTok') > Date.now() + 20*3600e3") and p.ev("gHits('TikTok').length") == 0
+    p.ev("LS('gHits',{TikTok:Array.from({length:12},(_, i)=>Date.now()-60e3+i)}); LS('gNext',{}); gateHit('TikTok')")   # 一小時超過 10 則：間隔拉長
+    assert p.ev("gGet('gNext').TikTok - Date.now()") > 60e3; p.close()
 
 @test
 def slow_mode(pw):   # 更慢模式：間隔加倍、上限減半、一次一個；IG 不登入一小時 30 次

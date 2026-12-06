@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.157';
+const UI_VER = 'YTD_UI_V0.1.158';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,8 +36,9 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.157（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.158（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
+    '一次抓很多：同一個網站一小時內超過 10 則後，間隔自動拉長、平均分散（例如 TikTok 變成約 70 秒一則），不會一口氣衝到上限',
     'IG 嵌入頁的文字說明也讀得到：當標題、可以複製；TikTok（高畫質來源）的文字說明也能複製',
     '紀錄「⋯」新增「複製文字」：IG 貼文的文字說明可以直接複製（像 Repost 類 App，轉貼時用）',
     '設定「保護你的帳號」說明更新成目前的做法',
@@ -907,7 +908,8 @@ const gGet = k => LS(k) || {};
 const gDay = s => (gGet('gHits')[s] || []).filter(t => Date.now() - t < 86400e3);   /* 一天最多：一小時上限的 6 倍 */
 const gHits = s => gDay(s).filter(t => Date.now() - t < 3600e3);
 function gateAt(s) { const [gap, cap] = gcfg(s); if (!gap) return 0; const h = gHits(s), d = gDay(s); return Math.max(gGet('gBlock')[s] || 0, gGet('gNext')[s] || 0, h.length >= cap ? h[0] + 3600e3 : 0, d.length >= cap * 6 ? d[0] + 86400e3 : 0); }
-function gateHit(s) { const [gap] = gcfg(s); if (!gap) return; const now = Date.now();
+const gapAt = (s, n) => { const [g, cap] = gcfg(s); return n >= 10 && cap ? Math.max(g, 3600 / cap * 0.8) : g; };   /* 一小時內已經抓了 n 則：超過 10 則就拉長間隔、平均分散，不要一口氣衝到上限 */
+function gateHit(s) { if (!gcfg(s)[0]) return; const now = Date.now(), gap = gapAt(s, gHits(s).length);
   LS('gHits', Object.assign(gGet('gHits'), { [s]: [...gDay(s), now] })); LS('gNext', Object.assign(gGet('gNext'), { [s]: now + gap * 1e3 * (1 + Math.random() * 0.6) })); }
 function safeLog(site, why) { LS('safeLog', [{ t: Date.now(), site, why }, ...(LS('safeLog') || [])].slice(0, 20)); }   // 被網站擋的紀錄（安全狀態裡看得到）
 function gateCool(s) {   /* 6 小時內又被說太頻繁：暫停時間加倍（最多 8 倍） */
@@ -1147,7 +1149,8 @@ const capHit = s => { const [, cap] = gcfg(s); return cap && (gHits(s).length >=
 function waitSec(j) {   // 這一則大約還要等幾秒才開始
   const ahead = Math.max(0, [...Q].reverse().filter(x => x.state === 'wait' && x.site === j.site).indexOf(j));
   if (j.site === 'Instagram') return Math.max(0, ((igCoolMsg() ? LS('igPubBlock') || 0 : igNextAt(j)) - Date.now()) / 1000) + ahead * (j.igData ? 6 : 18);
-  return Math.max(0, (gateAt(j.site) - Date.now()) / 1000) + ahead * gcfg(j.site)[0] * 1.3;
+  const n = gHits(j.site).length; let w = 0; for (let i = 0; i < ahead; i++) w += gapAt(j.site, n + 1 + i) * 1.3;
+  return Math.max(0, (gateAt(j.site) - Date.now()) / 1000) + w;
 }
 function waitShort(j) {   // 清單裡一行放得下的等待說明
   if (netWait) return stText(j);
