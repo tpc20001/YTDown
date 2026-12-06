@@ -164,6 +164,14 @@ def gate_backoff_and_daycap(pw):   # 6 小時內第二次被說太頻繁：暫�
     p.ev("const t=Date.now()-2*3600e3; LS('gBlock',{}); LS('gNext',{}); LS('gHits',{TikTok:Array.from({length:240},(_, i)=>t+i)})")
     assert p.ev("gateAt('TikTok') > Date.now() + 20*3600e3") and p.ev("gHits('TikTok').length") == 0; p.close()
 
+@test
+def slow_mode(pw):   # 更慢模式：間隔加倍、上限減半、一次一個；IG 不登入一小時 30 次
+    p = Page(pw, mock())
+    assert p.ev("S.slow=false; gcfg('YouTube')") == [4, 90, 30, 2]
+    assert p.ev("S.slow=true; gcfg('YouTube')") == [8, 45, 30, 1]
+    p.ev("LS('igPubHits', Array.from({length:30},(_, i)=>Date.now()-1000*i).reverse())")
+    assert p.ev("igPubReadyAt() > Date.now() + 3000e3"); p.close()
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(T); bad = 0
     with sync_playwright() as pw:
