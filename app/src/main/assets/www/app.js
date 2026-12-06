@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.133';
+const UI_VER = 'YTD_UI_V0.1.134';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,8 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
-  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.133（12/6 不登入優先＋保護帳號）', [
+  ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.134（12/6 不登入優先＋保護帳號）', [
+    'IG 不登入的那條也一樣：6 小時內又被擋，暫停 30 分鐘 → 1 → 2 → 4 小時',
     '每個網站加上一天的上限（一小時上限的 6 倍）；6 小時內又被說太頻繁，暫停時間加倍（最多 8 倍）',
     '重開 App 後也記得 IG 上次什麼時候問過，第一則一樣會隔開，不會一打開就連問',
     '暫停到幾點寫得更清楚：今天只寫時間，一小時內再加「約幾分鐘」',
@@ -261,7 +262,10 @@ const igPubMemo = {};
 const igPubDay = () => (LS('igPubHits') || []).filter(t => Date.now() - t < 86400e3);   // 不登入：一天最多 300 次
 const igPubHits = () => igPubDay().filter(t => Date.now() - t < 3600e3);
 let igPubLast = (LS('igPubHits') || []).slice(-1)[0] || 0;
-function igPubCool() { safeLog('Instagram（不登入）', '擋這台手機的網路，暫停 30 分鐘'); LS('igPubBlock', Date.now() + 30 * 60e3); toast('IG 暫時擋這台手機的網路：IG 先暫停 30 分鐘，會自己繼續（跟帳號無關）', 6000); }
+function igPubCool() {   /* 6 小時內又被擋：30 分 → 1 → 2 → 4 小時 */
+  const n = (LS('safeLog') || []).filter(x => x.site === 'Instagram（不登入）' && Date.now() - x.t < 6 * 3600e3).length, m = 30 * 2 ** Math.min(n, 3), txt = m >= 60 ? m / 60 + ' 小時' : m + ' 分鐘';
+  safeLog('Instagram（不登入）', '擋這台手機的網路，暫停 ' + txt); LS('igPubBlock', Date.now() + m * 60e3); toast(`IG 暫時擋這台手機的網路：IG 先暫停 ${txt}，會自己繼續（跟帳號無關）`, 6000);
+}
 const igPubReadyAt = () => { const h = igPubHits(), d = igPubDay(); return Math.max(LS('igPubBlock') || 0, h.length >= 60 ? h[0] + 3600e3 : 0, d.length >= 300 ? d[0] + 86400e3 : 0, igPubLast + 6e3); };
 async function igPubGate() {
   const w = igPubReadyAt() - Date.now(); if (w > 5 * 60e3) throw new Error('IG_COOL'); if (w > 0) await sleep(w + Math.random() * 6e3);
