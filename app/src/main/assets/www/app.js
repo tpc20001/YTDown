@@ -1148,7 +1148,7 @@ const fmtWait = g => g >= 3600 ? `${Math.floor(g / 3600)} 小時${Math.round(g %
 const capHit = s => { const [, cap] = gcfg(s); return cap && (gHits(s).length >= cap ? '（到了每小時上限）' : gDay(s).length >= cap * 6 ? '（到了今天的上限）' : ''); };
 function waitSec(j) {   // 這一則大約還要等幾秒才開始
   const ahead = Math.max(0, [...Q].reverse().filter(x => x.state === 'wait' && x.site === j.site).indexOf(j));
-  if (j.site === 'Instagram') return Math.max(0, ((igCoolMsg() ? LS('igPubBlock') || 0 : igNextAt(j)) - Date.now()) / 1000) + ahead * (j.igData ? 6 : 18);
+  if (j.site === 'Instagram') return Math.max(0, ((igCoolMsg() ? LS('igPubBlock') || 0 : igNextAt(j)) - Date.now()) / 1000) + ahead * (j.igData ? 6 : igPubHits().length >= 10 ? 55 : 18);
   const n = gHits(j.site).length; let w = 0; for (let i = 0; i < ahead; i++) w += gapAt(j.site, n + 1 + i) * 1.3;
   return Math.max(0, (gateAt(j.site) - Date.now()) / 1000) + w;
 }
