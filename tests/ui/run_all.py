@@ -14,10 +14,10 @@ def smoke(pw):   # 每個分頁都打得開、沒有錯誤
     assert not p.errors, p.errors; p.close()
 
 @test
-def site_gap(pw):   # 同一個網站兩則之間要隔開（TikTok 至少 8 秒）
+def site_gap(pw):   # 同一個網站兩則之間要隔開（TikTok 12/10 起約 2 秒，不連續問）
     p = Page(pw, mock(job="s=>{const o=JSON.parse(s); __calls.push(Date.now()); setTimeout(()=>onDone(JSON.stringify({id:o.id,ok:true,files:[{name:'a.mp4',uri:'x',mime:'video/mp4'}]})),100)}"))
     p.ev("S.ttHd=false; ['1','2'].forEach(i=>enqueue('https://www.tiktok.com/@a/video/'+i,'best',null,{})); pump();"); p.wait(15000)
-    t = p.ev("__calls.filter(x=>typeof x==='number')"); assert len(t) == 2 and t[1] - t[0] >= 8000, t; p.close()
+    t = p.ev("__calls.filter(x=>typeof x==='number')"); assert len(t) == 2 and 1900 <= t[1] - t[0] < 8000, t; p.close()
 
 @test
 def rate_pause(pw):   # 網站說太頻繁：只問一次，整個網站暫停
@@ -121,7 +121,7 @@ def tiktok_hd_fallback(pw):   # TikTok 高畫質來源找不到：隔開再改�
     p = Page(pw, mock(http=http_reply(json.dumps({"code": -1})), job="s=>__calls.push(Date.now())"))
     p.ev("S.ttHd=true; enqueue('https://www.tiktok.com/@u/video/7','best',null,{}); pump();"); p.wait(16000)
     h = p.ev("__h"); j = p.ev("__calls.filter(x=>typeof x==='number')")
-    assert len(h) == 1 and len(j) == 1 and j[0] - h[0][0] >= 8000, (h, j); p.close()
+    assert len(h) == 1 and len(j) == 1 and j[0] - h[0][0] >= 1500, (h, j); p.close()
 
 @test
 def keep_alive_while_waiting(pw):   # 排隊等間隔時告訴外殼保持背景服務，全部完成後歸零
@@ -171,13 +171,13 @@ def ig_ytdlp_fallback_counts(pw):   # IG 不登入抓不到改用 yt-dlp：也�
 @test
 def gate_backoff_and_daycap(pw):   # 6 小時內第二次被說太頻繁：暫停加倍；一天上限＝一小時上限 6 倍
     p = Page(pw, mock())
-    p.ev("LS('safeLog',[]); gateCool('TikTok')"); a = p.ev("gGet('gBlock').TikTok - Date.now()")
-    p.ev("gateCool('TikTok')"); b = p.ev("gGet('gBlock').TikTok - Date.now()")
+    p.ev("LS('safeLog',[]); gateCool('X')"); a = p.ev("gGet('gBlock').X - Date.now()")
+    p.ev("gateCool('X')"); b = p.ev("gGet('gBlock').X - Date.now()")
     assert 29*60e3 < a < 31*60e3 and 59*60e3 < b < 61*60e3, (a, b)
-    p.ev("const t=Date.now()-2*3600e3; LS('gBlock',{}); LS('gNext',{}); LS('gHits',{TikTok:Array.from({length:240},(_, i)=>t+i)})")
-    assert p.ev("gateAt('TikTok') > Date.now() + 20*3600e3") and p.ev("gHits('TikTok').length") == 0
-    p.ev("LS('gHits',{TikTok:Array.from({length:12},(_, i)=>Date.now()-60e3+i)}); LS('gNext',{}); gateHit('TikTok')")   # 一小時超過 10 則：間隔拉長
-    assert p.ev("gGet('gNext').TikTok - Date.now()") > 60e3; p.close()
+    p.ev("const t=Date.now()-2*3600e3; LS('gBlock',{}); LS('gNext',{}); LS('gHits',{X:Array.from({length:240},(_, i)=>t+i)})")
+    assert p.ev("gateAt('X') > Date.now() + 20*3600e3") and p.ev("gHits('X').length") == 0
+    p.ev("LS('gHits',{X:Array.from({length:12},(_, i)=>Date.now()-60e3+i)}); LS('gNext',{}); gateHit('X')")   # 一小時超過 10 則：間隔拉長（TikTok 不放慢）
+    assert p.ev("gGet('gNext').X - Date.now()") > 60e3; p.close()
 
 @test
 def slow_mode(pw):   # 更慢模式：間隔加倍、上限減半、一次一個；IG 不登入一小時 30 次
@@ -212,11 +212,25 @@ def ig_profile_dl_no_extra(pw):   # IG 帳號頁（不登入）下載單張照�
     assert sum('web_profile_info' in u for u in urls) == 1 and sum('/p/S' in u for u in urls) == 0 and any('/p/CAR' in u for u in urls), urls; p.close()
 
 @test
-def strict_no_preview_probe(pw):   # 手動貼 TikTok 單則：不先解析；按下載才問一次，標題等下載時再補
+def strict_no_preview_probe(pw):   # 手動貼 X 單則：不先解析；按下載才問一次，標題等下載時再補
     p = Page(pw, mock(probe="()=>__calls.push('probe')", job="s=>__calls.push('job:'+JSON.parse(s).title)"))
-    p.ev("S.ttHd=false; urlBox.value='https://www.tiktok.com/@abc/video/7312345678'; onInput()"); p.wait(1200)
+    p.ev("S.ttHd=false; urlBox.value='https://x.com/abc/status/1834567890123'; onInput()"); p.wait(1200)
     p.ev("$('#bGo').click()"); p.wait(800)
     assert p.ev("__calls") == ['job:'], p.ev("__calls"); p.close()
+
+@test
+def relax_tiktok_telegram(pw):   # 12/10：TikTok、Telegram 不受更慢模式和放慢規則影響；IG／X 照舊
+    p = Page(pw, mock())
+    assert p.ev("S.slow=true; [gcfg('TikTok'), gcfg('Telegram'), gcfg('X')]") == [[2, 600, 15, 2], [0, 0, 0, 3], [12, 20, 30, 1]]
+    assert p.ev("[gapAt('TikTok', 50), gapAt('X', 50) > 100]") == [2, True]; p.close()
+
+@test
+def player_native_fallback(pw):   # 網頁播放器不支援的格式（HEVC 等）：直接改用另一個播放器
+    p = Page(pw, mock(mediaInfo="u=>JSON.stringify(u.includes('hevc')?{v:'video/hevc',a:'audio/mp4a-latm'}:{v:'video/avc',a:'audio/mp4a-latm'})", playNative="(u,pos)=>__calls.push('N:'+u)"))
+    p.ev("playF([{name:'a.mov',uri:'content://x/hevc1',mime:'video/quicktime'}], 'A', 0)"); p.wait(600)
+    assert p.ev("__calls") == ['N:content://x/hevc1'] and not p.ev("$('#pErr').hidden") and p.ev("$('#pErrBtn').textContent") == '再播一次', p.ev("__calls")
+    p.ev("$('#pErrBtn').click()"); assert p.ev("__calls.length") == 2
+    assert p.ev("needNative('content://x/avc1')") is False and p.ev("LS('mInfo')['content://x/avc1']") == 0; p.close()   # H.264：照樣用網頁播放器
 
 if __name__ == '__main__':
     args = sys.argv[1:]

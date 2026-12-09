@@ -11,8 +11,8 @@ android {
         applicationId = "com.golden.ytdown"
         minSdk = 26
         targetSdk = 34
-        versionCode = 129
-        versionName = "YTD_V0.1.29"
+        versionCode = 130
+        versionName = "YTD_V0.1.30"
         ndk { abiFilters += listOf("arm64-v8a") }   // 只留現在手機用的 64 位元，APK 從 160MB 縮到約三分之一
     }
     // 固定簽章：keystore/ytd.jks（BUILD_APK.bat 第一次會自動產生）。同一把鑰匙打包，手機才能直接覆蓋安裝
@@ -43,6 +43,10 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.11.0")
+    // 另一個播放器：App 內播不了的 HEVC／MPEG-4／MOV 等格式改用 ExoPlayer（手機硬體解碼＋FFmpeg 聲音備援）
+    implementation("androidx.media3:media3-exoplayer:1.9.0")
+    implementation("androidx.media3:media3-ui:1.9.0")
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }

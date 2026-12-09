@@ -273,6 +273,27 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) { js("onToast", "打不開：檔案可能已被刪除或搬走") }
             }
         }
+        // 另一個播放器（ExoPlayer）：網頁播放器不支援的格式用這個
+        @JavascriptInterface fun playNative(uri: String, posMs: Long) {
+            runOnUiThread {
+                try { startActivity(Intent(this@MainActivity, PlayerActivity::class.java).setData(Uri.parse(uri)).putExtra("pos", posMs).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                catch (e: Exception) { js("onToast", "打不開另一個播放器") }
+            }
+        }
+        // 看檔案裡的影像／聲音是什麼格式（決定用哪個播放器）
+        @JavascriptInterface fun mediaInfo(uri: String): String = try {
+            val ex = android.media.MediaExtractor()
+            try {
+                ex.setDataSource(this@MainActivity, Uri.parse(uri), null)
+                var v = ""; var a = ""
+                for (t in 0 until ex.trackCount) {
+                    val m = ex.getTrackFormat(t).getString(android.media.MediaFormat.KEY_MIME) ?: continue
+                    if (m.startsWith("video/") && v.isEmpty()) v = m
+                    if (m.startsWith("audio/") && a.isEmpty()) a = m
+                }
+                jo("v" to v, "a" to a)
+            } finally { ex.release() }
+        } catch (e: Exception) { jo("err" to (e.message ?: "")) }
         @JavascriptInterface fun shareFile(uri: String, mime: String) {
             runOnUiThread {
                 try {

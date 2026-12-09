@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.164';
+const UI_VER = 'YTD_UI_V0.1.165';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,6 +36,14 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
+  ['YTD_V0.1.30（外殼）／YTD_UI_V0.1.165（12/10 播放器＋TikTok／Telegram 恢復速度）', [
+    '新增「另一個播放器」（要裝新外殼 0.1.30）：App 裡播不了的 MP4、MPEG-4、MOV（例如 H.265／HEVC 影片、AC3 聲音），會自動改用它播放，不用再手動按「其他 App」',
+    '打開影片前會先看檔案的格式，知道網頁播放器不支援就直接用另一個播放器；播放中出錯也會自動改用，並記住這個檔案',
+    '另一個播放器也播不了，才會跳出「用什麼打開」讓你選 MX Player 等 App',
+    'TikTok 恢復接近原本的速度：只隔約 2 秒、可以同時抓 2 個，不再一小時超過 10 則就放慢；被 TikTok 說太頻繁時一樣會先停一下',
+    'Telegram 維持原本的速度（同時 3 個），不受「更慢、更保守」影響',
+    'IG 維持目前最保守的做法，沒有改',
+  ]],
   ['YTD_V0.1.29（外殼）／YTD_UI_V0.1.164（12/6 不登入優先＋保護帳號）', [
     '下載清單上方寫出排隊的大約多久內都會開始',
     'IG 貼代碼的說明更新成目前的做法',
@@ -118,7 +126,7 @@ const CHANGELOG = [
 // ck：登入資料的名字；login：登入頁；dom：要存哪些網域的登入資料
 const SITES = [
   { k: 'YouTube', ab: 'YT', re: /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/, home: 'https://m.youtube.com', lv: 'g', note: '不用登入：影片、Shorts、播放清單、音樂。年齡限制的才要登入（用電腦匯出 cookies.txt，建議小號）。', ck: 'youtube', login: 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fm.youtube.com', dom: 'youtube.com,www.youtube.com,m.youtube.com,google.com,accounts.google.com', search: 'ytsearch' },
-  { k: 'TikTok', ab: 'TT', re: /(^|\.)tiktok\.com$/, home: 'https://www.tiktok.com', lv: 'g', note: '不用登入：一般影片、照片輪播都可以。私人帳號不行。每則隔 8 秒以上。', ck: 'tiktok', login: 'https://www.tiktok.com/login', dom: 'tiktok.com,www.tiktok.com,m.tiktok.com' },
+  { k: 'TikTok', ab: 'TT', re: /(^|\.)tiktok\.com$/, home: 'https://www.tiktok.com', lv: 'g', note: '不用登入：一般影片、照片輪播都可以。私人帳號不行。每則隔 2 秒左右。', ck: 'tiktok', login: 'https://www.tiktok.com/login', dom: 'tiktok.com,www.tiktok.com,m.tiktok.com' },
   { k: 'Bilibili', ab: 'B站', re: /(^|\.)(bilibili\.com|b23\.tv|bilibili\.tv)$/, home: 'https://m.bilibili.com', lv: 'g', note: '一般影片可以；登入後才有 1080P 以上，大會員內容要大會員帳號。', ck: 'bilibili', login: 'https://passport.bilibili.com/h5-app/passport/login', dom: 'bilibili.com,www.bilibili.com,m.bilibili.com,passport.bilibili.com', search: 'bilisearch' },
   { k: '抖音', ab: '抖音', re: /(^|\.)(douyin\.com|iesdouyin\.com)$/, home: 'https://www.douyin.com', lv: 'y', note: '不用登入：一般影片可以；常改版失效，失敗先更新核心。', ck: 'douyin', login: 'https://www.douyin.com', dom: 'douyin.com,www.douyin.com,iesdouyin.com' },
   { k: 'X', ab: 'X', re: /(^|\.)(x\.com|twitter\.com)$/, home: 'https://x.com', lv: 'g', note: '不用登入：公開貼文可以；敏感內容才要登入（建議小號）。', ck: 'x', login: 'https://x.com/i/flow/login', dom: 'x.com,twitter.com' },
@@ -908,13 +916,14 @@ function modeFor(j) {
 }
 // ---- 每個平台的「禮貌閘門」（跟其他下載器一樣：同一個網站不連續猛問、被擋就停）
 //  [兩次最少隔幾秒, 一小時最多幾次, 被說太頻繁暫停幾分鐘, 同時最多幾個]
-const GATE = { YouTube: [4, 90, 30, 2], TikTok: [8, 40, 30, 1], Facebook: [8, 30, 60, 1], X: [6, 40, 30, 1], '抖音': [8, 30, 30, 1], '小紅書': [10, 20, 60, 1], '微博': [6, 40, 30, 1], Bilibili: [3, 120, 15, 2], Telegram: [0, 0, 0, 3], Instagram: [0, 0, 0, 1] };
-const gcfg = s => { const g = GATE[s] || [3, 120, 15, 2]; return S.slow ? [g[0] * 2, Math.ceil(g[1] / 2), g[2], 1] : g; };
+const GATE = { YouTube: [4, 90, 30, 2], TikTok: [2, 600, 15, 2], Facebook: [8, 30, 60, 1], X: [6, 40, 30, 1], '抖音': [8, 30, 30, 1], '小紅書': [10, 20, 60, 1], '微博': [6, 40, 30, 1], Bilibili: [3, 120, 15, 2], Telegram: [0, 0, 0, 3], Instagram: [0, 0, 0, 1] };
+const RELAX = new Set(['TikTok', 'Telegram']);   /* 12/10 使用者要求：TikTok、Telegram 回到接近原本的速度（只隔 2 秒不連續問），不受「更慢、更保守」和放慢規則影響；IG 維持最保守 */
+const gcfg = s => { const g = GATE[s] || [3, 120, 15, 2]; return S.slow && !RELAX.has(s) ? [g[0] * 2, Math.ceil(g[1] / 2), g[2], 1] : g; };
 const gGet = k => LS(k) || {};
 const gDay = s => (gGet('gHits')[s] || []).filter(t => Date.now() - t < 86400e3);   /* 一天最多：一小時上限的 6 倍 */
 const gHits = s => gDay(s).filter(t => Date.now() - t < 3600e3);
 function gateAt(s) { const [gap, cap] = gcfg(s); if (!gap) return 0; const h = gHits(s), d = gDay(s); return Math.max(gGet('gBlock')[s] || 0, gGet('gNext')[s] || 0, h.length >= cap ? h[0] + 3600e3 : 0, d.length >= cap * 6 ? d[0] + 86400e3 : 0); }
-const gapAt = (s, n) => { const [g, cap] = gcfg(s); return n >= 10 && cap ? Math.max(g, 3600 / cap * 0.8) : g; };   /* 一小時內已經抓了 n 則：超過 10 則就拉長間隔、平均分散，不要一口氣衝到上限 */
+const gapAt = (s, n) => { const [g, cap] = gcfg(s); return n >= 10 && cap && !RELAX.has(s) ? Math.max(g, 3600 / cap * 0.8) : g; };   /* 一小時內已經抓了 n 則：超過 10 則就拉長間隔、平均分散，不要一口氣衝到上限 */
 function gateHit(s) { if (!gcfg(s)[0]) return; const now = Date.now(), gap = gapAt(s, gHits(s).length);
   LS('gHits', Object.assign(gGet('gHits'), { [s]: [...gDay(s), now] })); LS('gNext', Object.assign(gGet('gNext'), { [s]: now + gap * 1e3 * (1 + Math.random() * 0.6) })); }
 function safeLog(site, why) { LS('safeLog', [{ t: Date.now(), site, why }, ...(LS('safeLog') || [])].slice(0, 20)); }   // 被網站擋的紀錄（安全狀態裡看得到）
@@ -1887,9 +1896,21 @@ function pLoad() {
   pim.hidden = !img; pv.hidden = img; $('#pBot').hidden = img; $('#pPlay').hidden = img;
   if (has('fileExists') && !N.fileExists(f.uri)) { pFail('檔案已經被刪除或搬走了'); return; }
   if (img) { pv.pause(); pv.removeAttribute('src'); pv.load(); pim.src = f.uri; call('orient', 'auto'); pUi(true); }
+  else if (needNative(f.uri)) goNative(f);
   else { P.a = P.b = null; pAbUi(); $('#pRateBox').hidden = true; pim.removeAttribute('src'); $('#pBar').value = 0; $('#pCur').textContent = '0:00'; $('#pDur').textContent = ''; pv.src = f.uri; pv.playbackRate = P.rate; vplay(pv); pUi(); }
 }
-function pFail(msg) { $('#pErrMsg').textContent = msg; $('#pErr').hidden = false; pUi(true); }
+function pFail(msg, nat) { $('#pErrMsg').textContent = msg; $('#pErrBtn').textContent = nat ? '再播一次' : '用其他 App 開'; P.nat = !!nat; $('#pErr').hidden = false; pUi(true); }
+// 網頁播放器播不了的格式（H.265／HEVC、MPEG-4 Part 2、部分 MOV、AC3 等聲音）：改用另一個播放器（外殼 0.1.30 起的 ExoPlayer）
+const WEB_V = /^video\/(avc|x-vnd\.on2\.vp[89]|av01)$/, WEB_A = /^audio\/(mp4a-latm|opus|vorbis|mpeg|flac|raw)$/;
+function needNative(uri) {
+  if (!has('playNative') || !has('mediaInfo')) return false;
+  const M = LS('mInfo') || {}; if (uri in M) return !!M[uri];
+  let d = {}; try { d = JSON.parse(N.mediaInfo(uri) || '{}'); } catch (e) {}
+  const r = !d.err && ((d.v && !WEB_V.test(d.v)) || (d.a && !WEB_A.test(d.a))) ? 1 : 0;
+  const k = Object.keys(M); if (k.length > 300) k.slice(0, 100).forEach(x => delete M[x]);
+  M[uri] = r; LS('mInfo', M); return !!r;
+}
+function goNative(f, why) { pv.pause(); pv.removeAttribute('src'); pv.load(); N.playNative(f.uri, 0); pFail(why || '這個檔案的格式網頁播放器不支援，已改用另一個播放器播放', true); }
 function pStep(d) { if (P.list.length < 2) return; pPos(true); P.i = (P.i + d + P.list.length) % P.list.length; pLoad(); }
 function pClose() { $('#pRateBox').hidden = true; pPos(true); pv.pause(); pv.removeAttribute('src'); pv.load(); pim.removeAttribute('src'); pEl.hidden = true; if ($('#igPane').hidden) document.body.classList.remove('locked'); call('orient', 'auto'); call('keepOn', false); call('immersive', false); if (!$('#p_hist').classList.contains('on')) return; drawHist(); }
 function pUi(sticky) { pEl.classList.add('ui'); clearTimeout(P.uiT); if (!sticky && !pv.hidden && !pv.paused) P.uiT = setTimeout(() => pEl.classList.remove('ui'), 3000); }
@@ -1908,7 +1929,7 @@ pv.addEventListener('timeupdate', () => {
 pv.addEventListener('play', () => { $('#pPlay').textContent = '❚❚'; pUi(); });
 pv.addEventListener('pause', () => { $('#pPlay').textContent = '▶'; pUi(true); });
 pv.addEventListener('ended', () => { pPos(true); if (P.i + 1 < P.list.length) pStep(1); else pUi(true); });
-pv.addEventListener('error', () => { if (pv.getAttribute('src')) pFail('這個檔案在 App 裡播不了（格式不支援）。可以改用其他 App 開。'); });
+pv.addEventListener('error', () => { const f = P.list && P.list[P.i]; if (!pv.getAttribute('src')) return; if (f && has('playNative')) { const M = LS('mInfo') || {}; M[f.uri] = 1; LS('mInfo', M); goNative(f); } else pFail('這個檔案在 App 裡播不了（格式不支援）。可以改用其他 App 開。'); });   /* 播不了：記住這個檔案，自動改用另一個播放器 */
 pim.addEventListener('error', () => { if (pim.getAttribute('src')) pFail('這張圖在 App 裡開不了。可以改用其他 App 開。'); });
 $('#pBar').addEventListener('input', () => { if (isFinite(pv.duration)) { const t = $('#pBar').value / 1000 * pv.duration; scrubStart(pv); scrubTo(pv, t); $('#pCur').textContent = fd(t); pUi(true); } });
 $('#pBar').addEventListener('change', () => { if (isFinite(pv.duration)) { scrubEnd(pv, $('#pBar').value / 1000 * pv.duration); pUi(); } });
@@ -1972,7 +1993,7 @@ if (LS('pfill')) { pEl.classList.add('fill'); $('#pFit').classList.add('on'); }
 $('#pRot').onclick = () => { P.land = !P.land; call('orient', P.land ? 'land' : 'port'); pUi(); };
 $('#pRot').hidden = !has('orient');
 const pExt = () => { const f = P.list[P.i]; if (f) { pv.pause(); openF(f); } };
-$('#pExt').onclick = pExt; $('#pErrBtn').onclick = pExt;
+$('#pExt').onclick = pExt; $('#pErrBtn').onclick = () => { const f = P.list && P.list[P.i]; if (P.nat && f) N.playNative(f.uri, 0); else pExt(); };
 // ---- 手勢
 let gs = null, lastTap = 0, tapT = 0;
 pEl.addEventListener('pointerdown', e => {
