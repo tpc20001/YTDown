@@ -231,12 +231,24 @@ def relax_tiktok_telegram(pw):   # 12/10：TikTok、Telegram 不受更慢模式�
     assert p.ev("[gapAt('TikTok', 50), gapAt('X', 50) > 100]") == [2, True]; p.close()
 
 @test
-def player_native_fallback(pw):   # 網頁播放器不支援的格式（HEVC 等）：直接改用另一個播放器
-    p = Page(pw, mock(mediaInfo="u=>JSON.stringify(u.includes('hevc')?{v:'video/hevc',a:'audio/mp4a-latm'}:{v:'video/avc',a:'audio/mp4a-latm'})", playNative="(u,pos)=>__calls.push('N:'+u)"))
-    p.ev("playF([{name:'a.mov',uri:'content://x/hevc1',mime:'video/quicktime'}], 'A', 0)"); p.wait(600)
-    assert p.ev("__calls") == ['N:content://x/hevc1'] and not p.ev("$('#pErr').hidden") and p.ev("$('#pErrBtn').textContent") == '再播一次', p.ev("__calls")
-    p.ev("$('#pErrBtn').click()"); assert p.ev("__calls.length") == 2
-    assert p.ev("needNative('content://x/avc1')") is False and p.ev("LS('mInfo')['content://x/avc1']") == 0; p.close()   # H.264：照樣用網頁播放器
+def player_native_fallback(pw):   # H.264 照樣用網頁播放器；網頁播放器播放出錯 → 記住這個檔，改用手機解碼
+    p = Page(pw, mock(mediaInfo="u=>JSON.stringify({v:'video/avc',a:'audio/mp4a-latm'})", natLoad="(u)=>__calls.push('L:'+u)"))
+    assert p.ev("needNative('content://x/avc1')") is False and p.ev("LS('mInfo')['content://x/avc1']") == 0
+    p.ev("playF([{name:'b.mp4',uri:'content://x/avc1',mime:'video/mp4'}], 'B', 0)"); p.wait(1500)   # 假網址播不了 → error
+    assert p.ev("__calls") == ['L:content://x/avc1'] and p.ev("LS('mInfo')['content://x/avc1']") == 1, p.ev("__calls"); p.close()
+
+@test
+def player_native_inline(pw):   # 外殼 0.1.31：HEVC 等改用手機解碼，但還是同一個播放器（時間、拖曳、上下換一則都照舊）
+    mk = "(...a)=>__calls.push(%s)"
+    p = Page(pw, mock(mediaInfo="u=>JSON.stringify({v:'video/hevc',a:'audio/mp4a-latm'})", natLoad=mk % "'L:'+a[0]", natSeek=mk % "'S:'+a[0]", natPlay=mk % "'P'", natPause=mk % "'Z'", natStop=mk % "'X'", natRate=mk % "'R'", natLoop=mk % "'O'", natFill=mk % "'F'", playNative=mk % "'ACT'"))
+    p.ev("playF([{name:'a.mov',uri:'content://x/h1',mime:'video/quicktime'},{name:'b.mov',uri:'content://x/h2',mime:'video/quicktime'}], 'A', 0)"); p.wait(400)
+    assert 'L:content://x/h1' in p.ev("__calls") and 'ACT' not in p.ev("__calls") and p.ev("$('#pErr').hidden") and p.ev("document.documentElement.classList.contains('natv')")
+    p.ev("onNat(JSON.stringify({ev:'meta',d:120000,t:0})); onNat(JSON.stringify({ev:'play'})); onNat(JSON.stringify({ev:'time',t:30000,d:120000}))"); p.wait(200)
+    assert p.ev("$('#pDur').textContent") == '2:00' and p.ev("$('#pCur').textContent") == '0:30' and p.ev("pv.paused") is False
+    p.ev("pJump(10)"); assert any(str(x).startswith('S:4') for x in p.ev("__calls")), p.ev("__calls")
+    p.ev("onNat(JSON.stringify({ev:'ended'}))"); p.wait(400)   # 播完自動換下一則（一樣用手機解碼）
+    assert 'L:content://x/h2' in p.ev("__calls") and p.ev("P.i") == 1
+    p.ev("pClose()"); assert 'X' in p.ev("__calls") and not p.ev("document.documentElement.classList.contains('natv')") and p.ev("typeof Object.getOwnPropertyDescriptor(pv,'currentTime')") == 'undefined'; p.close()
 
 if __name__ == '__main__':
     args = sys.argv[1:]

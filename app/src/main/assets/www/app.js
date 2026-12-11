@@ -1,7 +1,7 @@
 // YT Download 畫面（熱更新會換掉這個檔）
 // 原生那邊：window.YTD。回呼：onProg onDone onInfo onExec onHttp onBrowse onTree onPicked onApk onUpd onCore onShare onShortcut onResume onToast onBack
 'use strict';
-const UI_VER = 'YTD_UI_V0.1.166';
+const UI_VER = 'YTD_UI_V0.1.167';
 const N = window.YTD || null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,6 +36,11 @@ fitWin(); addEventListener('resize', fitWin);
 
 // ---------- 更新紀錄（設定 → 關於）
 const CHANGELOG = [
+  ['YTD_V0.1.31（外殼）／YTD_UI_V0.1.167（12/12 播不了的影片也用原本的播放器）', [
+    'MP4／MOV 等原本播不了的影片（H.265／HEVC 等），現在在原本的播放器裡直接播：上下滑換一則、左右拖進度、速度、A-B、逐格、重複都跟平常一樣（要裝新外殼 0.1.31）',
+    '只是畫面改用手機的硬體解碼（跟 MX Player 一樣），不會再跳到另一個長得不一樣的播放器，也不會自己轉 90 度',
+    '還沒裝新外殼時，照舊用上一版的另一個播放器',
+  ]],
   ['YTD_UI_V0.1.166（12/11 IG 小號放寬、顯示登入帳號）', [
     'IG 貼好代碼後，會馬上問一次是哪個帳號，平台頁顯示「已登入 @名稱」；接不上會直接說原因（例如 IG 不認這組登入、要驗證）',
     '平台頁 IG 那一行多了「檢查」：隨時可以再確認一次接不接得上',
@@ -1912,6 +1917,7 @@ function playF(files, title, start, hctx) {
 function pPos(save) { const f = P.list[P.i]; if (!f || pv.hidden) return 0; const M = LS('pos') || {}; if (save === undefined) return M[f.uri] || 0;
   if (isFinite(pv.duration) && pv.duration > 60) { if (pv.currentTime > 5 && pv.currentTime < pv.duration - 10) M[f.uri] = Math.floor(pv.currentTime); else delete M[f.uri]; const K = Object.keys(M); if (K.length > 300) delete M[K[0]]; LS('pos', M); } return 0; }
 function pLoad() {
+  natDetach();
   const f = P.list[P.i], img = mimeOf(f).startsWith('image/');
   markW(f.uri);
   $('#pErr').hidden = true; $('#pSeek').hidden = true;
@@ -1933,9 +1939,45 @@ function needNative(uri) {
   const k = Object.keys(M); if (k.length > 300) k.slice(0, 100).forEach(x => delete M[x]);
   M[uri] = r; LS('mInfo', M); return !!r;
 }
-function goNative(f, why) { pv.pause(); pv.removeAttribute('src'); pv.load(); N.playNative(f.uri, 0); pFail(why || '這個檔案的格式網頁播放器不支援，已改用另一個播放器播放', true); }
+function goNative(f, why) {
+  if (has('natLoad')) { natAttach(f); pUi(); return; }   /* 外殼 0.1.31 起：影像換成手機硬體解碼，按鈕和手勢跟原本一模一樣 */
+  pv.pause(); pv.removeAttribute('src'); pv.load(); N.playNative(f.uri, 0); pFail(why || '這個檔案的格式網頁播放器不支援，已改用另一個播放器播放', true);
+}
+// ---- 影像換成 ExoPlayer（畫在網頁底下），對網頁播放器來說 pv 還是同一個 <video>：時間、長度、暫停、速度、重複都轉給外殼
+const NV = { on: false, t: 0, ts: 0, d: NaN, paused: true, rate: 1, loop: false, w: 0, h: 0, meta: false };
+const NV_KEYS = ['currentTime', 'duration', 'paused', 'seeking', 'playbackRate', 'defaultPlaybackRate', 'loop', 'videoWidth', 'videoHeight', 'play', 'pause', 'load'];
+const nvNow = () => { const t = NV.t + (NV.paused ? 0 : (Date.now() - NV.ts) / 1000 * NV.rate); return isFinite(NV.d) ? Math.min(NV.d, t) : t; };
+function natAttach(f) {
+  natDetach(); pv.pause(); pv.removeAttribute('src'); pv.load();
+  Object.assign(NV, { on: true, t: 0, ts: Date.now(), d: NaN, paused: true, rate: P.rate || 1, loop: !!LS('ploop'), w: 0, h: 0, meta: false });
+  const def = (k, get, set) => Object.defineProperty(pv, k, { configurable: true, get, set: set || (() => {}) });
+  def('currentTime', nvNow, v => { v = Math.max(0, +v || 0); NV.t = v; NV.ts = Date.now(); N.natSeek(Math.round(v * 1000)); });
+  def('duration', () => NV.d); def('paused', () => NV.paused); def('seeking', () => false);
+  def('playbackRate', () => NV.rate, v => { NV.t = nvNow(); NV.ts = Date.now(); NV.rate = +v || 1; N.natRate(NV.rate); });
+  def('defaultPlaybackRate', () => NV.rate); def('loop', () => NV.loop, v => { NV.loop = !!v; N.natLoop(NV.loop); });
+  def('videoWidth', () => NV.w); def('videoHeight', () => NV.h);
+  pv.play = () => { N.natPlay(); return Promise.resolve(); }; pv.pause = () => N.natPause(); pv.load = () => {};
+  document.documentElement.classList.add('natv');
+  $('#pBar').value = 0; $('#pCur').textContent = '0:00'; $('#pDur').textContent = '';
+  P.a = P.b = null; pAbUi(); call('natFill', pEl.classList.contains('fill')); N.natLoad(f.uri, 0, NV.rate, NV.loop);
+}
+function natDetach() {
+  if (!NV.on) return; NV.on = false; NV_KEYS.forEach(k => { delete pv[k]; });
+  document.documentElement.classList.remove('natv'); call('natStop');
+}
+window.onNat = s => {
+  if (!NV.on) return; let e = {}; try { e = JSON.parse(s); } catch (x) { return; }
+  const fire = n => pv.dispatchEvent(new Event(n));
+  if (e.ev === 'time') { NV.t = e.t / 1000; NV.ts = Date.now(); if (e.d > 0) NV.d = e.d / 1000; fire('timeupdate'); }
+  else if (e.ev === 'meta') { if (e.d > 0) NV.d = e.d / 1000; if (!NV.meta) { NV.meta = true; fire('loadedmetadata'); fire('timeupdate'); } }
+  else if (e.ev === 'size') { NV.w = e.w; NV.h = e.h; }
+  else if (e.ev === 'play') { NV.ts = Date.now(); NV.paused = false; fire('play'); }
+  else if (e.ev === 'pause') { NV.t = nvNow(); NV.ts = Date.now(); NV.paused = true; fire('pause'); }
+  else if (e.ev === 'ended') { NV.paused = true; if (isFinite(NV.d)) NV.t = NV.d; fire('ended'); }
+  else if (e.ev === 'error') { natDetach(); pFail('這個檔案連另一個播放器也播不了，可以改用其他 App 開。'); }
+};
 function pStep(d) { if (P.list.length < 2) return; pPos(true); P.i = (P.i + d + P.list.length) % P.list.length; pLoad(); }
-function pClose() { $('#pRateBox').hidden = true; pPos(true); pv.pause(); pv.removeAttribute('src'); pv.load(); pim.removeAttribute('src'); pEl.hidden = true; if ($('#igPane').hidden) document.body.classList.remove('locked'); call('orient', 'auto'); call('keepOn', false); call('immersive', false); if (!$('#p_hist').classList.contains('on')) return; drawHist(); }
+function pClose() { $('#pRateBox').hidden = true; pPos(true);  pv.pause(); natDetach(); pv.removeAttribute('src'); pv.load(); pim.removeAttribute('src'); pEl.hidden = true; if ($('#igPane').hidden) document.body.classList.remove('locked'); call('orient', 'auto'); call('keepOn', false); call('immersive', false); if (!$('#p_hist').classList.contains('on')) return; drawHist(); }
 function pUi(sticky) { pEl.classList.add('ui'); clearTimeout(P.uiT); if (!sticky && !pv.hidden && !pv.paused) P.uiT = setTimeout(() => pEl.classList.remove('ui'), 3000); }
 function pToggle() { if (pv.paused) { vplay(pv); } else pv.pause(); }
 function pJump(d) { if (!isFinite(pv.duration)) return; pv.currentTime = Math.min(pv.duration, Math.max(0, pv.currentTime + d)); pHint(pv.currentTime, d); setTimeout(() => { if (!gs) $('#pSeek').hidden = true; }, 600); }
@@ -1981,7 +2023,7 @@ $('#pAB').onclick = () => {
   pAbUi(); pUi(true);
 };
 $('#pLoop').onclick = () => { pv.loop = !pv.loop; LS('ploop', pv.loop); $('#pLoop').classList.toggle('on', pv.loop); toast(pv.loop ? '這部會一直重複播' : '不重複'); pUi(); };
-$('#pFit').onclick = () => { const on = !pEl.classList.contains('fill'); pEl.classList.toggle('fill', on); LS('pfill', on); $('#pFit').classList.toggle('on', on); toast(on ? '填滿畫面（邊邊會切掉）' : '完整顯示'); pUi(); };
+$('#pFit').onclick = () => { const on = !pEl.classList.contains('fill'); pEl.classList.toggle('fill', on); call('natFill', on); LS('pfill', on); $('#pFit').classList.toggle('on', on); toast(on ? '填滿畫面（邊邊會切掉）' : '完整顯示'); pUi(); };
 function pNavHint(t) { const el = $('#pSeek'); el.hidden = false; el.innerHTML = `<b style="font-size:16px">${esc(t)}</b>`; clearTimeout(P.navT); P.navT = setTimeout(() => { if (!gs) el.hidden = true; }, 1400); }
 // 上下滑換一則：從紀錄打開的照紀錄順序換；不然多個檔就換檔；單一個檔往下滑＝關掉
 function pVert(d) {

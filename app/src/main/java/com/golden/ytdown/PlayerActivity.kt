@@ -52,7 +52,7 @@ class PlayerActivity : Activity() {
             override fun onVideoSizeChanged(s: VideoSize) {
                 if (s.width <= 0 || s.height <= 0) return
                 val w = s.width * s.pixelWidthHeightRatio
-                requestedOrientation = if (w > s.height) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED   // 不自己轉向，照手上拿的方向
             }
             override fun onPlayerError(e: PlaybackException) {
                 Toast.makeText(this@PlayerActivity, "這個播放器也播不了，改用其他 App 開", Toast.LENGTH_LONG).show()

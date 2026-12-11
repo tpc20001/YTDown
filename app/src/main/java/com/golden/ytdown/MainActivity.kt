@@ -59,6 +59,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var web: WebView
+    private lateinit var natView: androidx.media3.ui.PlayerView
+    private var natP: androidx.media3.exoplayer.ExoPlayer? = null
+    private val natH = android.os.Handler(android.os.Looper.getMainLooper())
+    private val natTick = object : Runnable { override fun run() { val p = natP ?: return; js("onNat", jo("ev" to "time", "t" to p.currentPosition, "d" to p.duration.coerceAtLeast(0))); if (p.isPlaying) natH.postDelayed(this, 250) } }
+    private fun natPlayer(): androidx.media3.exoplayer.ExoPlayer = natP ?: androidx.media3.exoplayer.ExoPlayer.Builder(this,
+            androidx.media3.exoplayer.DefaultRenderersFactory(this).setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true)).build().also { p ->
+        natP = p; natView.player = p
+        p.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onVideoSizeChanged(v: androidx.media3.common.VideoSize) { js("onNat", jo("ev" to "size", "w" to (v.width * v.pixelWidthHeightRatio).toInt(), "h" to v.height)) }
+            override fun onPlaybackStateChanged(st: Int) {
+                if (st == androidx.media3.common.Player.STATE_READY) js("onNat", jo("ev" to "meta", "d" to p.duration.coerceAtLeast(0), "t" to p.currentPosition))
+                if (st == androidx.media3.common.Player.STATE_ENDED) js("onNat", jo("ev" to "ended"))
+            }
+            override fun onIsPlayingChanged(on: Boolean) { js("onNat", jo("ev" to if (on) "play" else "pause")); natH.removeCallbacks(natTick); if (on) natH.post(natTick) }
+            override fun onPlayerError(e: androidx.media3.common.PlaybackException) { js("onNat", jo("ev" to "error", "msg" to (e.message ?: ""))) }
+        })
+    }
     private val ui = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var pending: Pair<String, String>? = null   // 頁面載好前收到的分享／捷徑
     private var pickTag = ""
@@ -95,7 +112,15 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         setBars("#0b0c0e", false)
-        web = WebView(this); setContentView(web)
+        web = WebView(this)
+        // 另一個播放器（ExoPlayer）的畫面放在網頁「底下」：網頁播放器的按鈕、手勢照舊，只有影像換成手機硬體解碼（HEVC 等）
+        natView = androidx.media3.ui.PlayerView(this).apply {
+            useController = false; setBackgroundColor(Color.BLACK); visibility = android.view.View.GONE
+            setShutterBackgroundColor(Color.BLACK); resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
+        setContentView(android.widget.FrameLayout(this).apply {
+            addView(natView, android.widget.FrameLayout.LayoutParams(-1, -1)); addView(web, android.widget.FrameLayout.LayoutParams(-1, -1))
+        })
         web.setBackgroundColor(Color.parseColor("#0b0c0e"))
         web.settings.javaScriptEnabled = true; web.settings.domStorageEnabled = true
         web.settings.allowFileAccess = true; web.settings.allowContentAccess = true   // 內建播放器要讀下載好的檔
@@ -120,7 +145,8 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); incoming(i)?.let { js(it.first, it.second) } }
     @Deprecated("WebView 先決定要不要處理返回鍵")
     override fun onBackPressed() { web.evaluateJavascript("window.onBack&&onBack()") { r -> if (r != "true") super.onBackPressed() } }
-    override fun onDestroy() { Engine.sink = null; Engine.waiting = 0; Engine.sync(); ui.cancel(); super.onDestroy() }   // 下載不停，交給 Engine
+    override fun onStop() { super.onStop(); natP?.let { if (it.isPlaying) it.pause() } }   // 看不到 App 才停（分屏時點另一邊不停）
+    override fun onDestroy() { natP?.release(); natP = null; Engine.sink = null; Engine.waiting = 0; Engine.sync(); ui.cancel(); super.onDestroy() }   // 下載不停，交給 Engine
 
     /** 分享進來的文字、長按圖示的捷徑 */
     private fun incoming(i: Intent?): Pair<String, String>? = when (i?.action) {
@@ -273,6 +299,20 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) { js("onToast", "打不開：檔案可能已被刪除或搬走") }
             }
         }
+        // 網頁播放器的「影像」換成 ExoPlayer：畫面在網頁底下，按鈕和手勢都還是網頁的
+        @JavascriptInterface fun natLoad(uri: String, posMs: Long, rate: Float, loop: Boolean) { runOnUiThread {
+            val p = natPlayer(); web.setBackgroundColor(Color.TRANSPARENT); natView.visibility = android.view.View.VISIBLE
+            p.setMediaItem(androidx.media3.common.MediaItem.fromUri(Uri.parse(uri)), posMs); p.repeatMode = if (loop) androidx.media3.common.Player.REPEAT_MODE_ONE else androidx.media3.common.Player.REPEAT_MODE_OFF
+            p.setPlaybackSpeed(rate.coerceIn(0.25f, 4f)); p.prepare(); p.playWhenReady = true } }
+        @JavascriptInterface fun natPlay() { runOnUiThread { natP?.let { if (it.playbackState == androidx.media3.common.Player.STATE_ENDED) it.seekTo(0); it.play() } } }
+        @JavascriptInterface fun natPause() { runOnUiThread { natP?.pause() } }
+        @JavascriptInterface fun natSeek(ms: Long) { runOnUiThread { natP?.let { it.seekTo(ms.coerceAtLeast(0)); js("onNat", jo("ev" to "time", "t" to ms, "d" to it.duration.coerceAtLeast(0))) } } }
+        @JavascriptInterface fun natRate(r: Float) { runOnUiThread { natP?.setPlaybackSpeed(r.coerceIn(0.25f, 4f)) } }
+        @JavascriptInterface fun natLoop(on: Boolean) { runOnUiThread { natP?.repeatMode = if (on) androidx.media3.common.Player.REPEAT_MODE_ONE else androidx.media3.common.Player.REPEAT_MODE_OFF } }
+        @JavascriptInterface fun natFill(on: Boolean) { runOnUiThread { natView.resizeMode = if (on) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT } }
+        @JavascriptInterface fun natStop() { runOnUiThread {
+            natH.removeCallbacks(natTick); natP?.let { it.stop(); it.clearMediaItems() }
+            natView.visibility = android.view.View.GONE; web.setBackgroundColor(Color.parseColor("#0b0c0e")) } }
         // 另一個播放器（ExoPlayer）：網頁播放器不支援的格式用這個
         @JavascriptInterface fun playNative(uri: String, posMs: Long) {
             runOnUiThread {

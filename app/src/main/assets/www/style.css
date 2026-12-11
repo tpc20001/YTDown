@@ -383,3 +383,8 @@ body[data-p="dl"] main{max-width:1280px}
 #stageSt.bad,.card.bad .st{color:#e8939c}
 .tab i.dot{min-width:8px;width:8px;height:8px;padding:0;top:6px;left:calc(50% + 10px);background:#f5a524}
 .stage.wait .st-pct{font-size:30px;color:#c3c8d0;font-weight:700}
+
+/* 影像改用手機硬體解碼（畫在網頁底下）：播放器和頁面背景要透明，其他頁面藏起來 */
+html.natv,html.natv body{background:transparent!important}
+html.natv body>:not(#player):not(#toast){visibility:hidden}
+html.natv .player,html.natv .player video{background:transparent!important}
