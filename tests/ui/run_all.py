@@ -50,13 +50,19 @@ def ig_rate_stops(pw):   # IG 說請稍候：不登入那條馬上停，不再�
     assert len(p.ev("__h")) == 1 and p.ev("__calls") == [], (p.ev("__h"), p.ev("__calls")); assert p.ev("(LS('igPubBlock')||0)>Date.now()"); p.close()
 
 @test
-def ig_burner_last(pw):   # 有小號：嵌入頁、yt-dlp（都不登入）都不行，最後才用小號；小號被說太頻繁就全停
+def ig_burner_last(pw):   # 12/11 起：有貼小號就先用小號（一次）；被說太頻繁就整個 IG 停，不再改用不登入或 yt-dlp 去問
     p = Page(pw, mock(cookieInfo="()=>'{\"has\":true}'", http="(id,spec)=>{const o=JSON.parse(spec); __h.push([Date.now(),o.url,o.cookies||'']); const b=o.cookies?JSON.stringify({message:'Please wait a few minutes before you try again.',status:'fail'}):'<html>nothing</html>'; setTimeout(()=>onHttp(JSON.stringify({id,ok:true,status:o.cookies?401:200,body:b})),30)}",
-                      job="s=>{const o=JSON.parse(s); __calls.push('J'+o.cookies); setTimeout(()=>onDone(JSON.stringify({id:o.id,ok:false,msg:'Requested content is not available, rate-limit reached or login required'})),50)}"))
-    p.ev("['A1','A2'].forEach(c=>enqueue('https://www.instagram.com/p/'+c+'/','best',null,{})); pump();"); p.wait(55000)
-    h = p.ev("__h"); acc = [x for x in h if x[2] == 'instagram']
-    assert len(acc) == 1 and h.index(acc[0]) == len([x for x in h if x[0] <= acc[0][0]]) - 1 and p.ev("__calls.filter(x=>/^J/.test(x))") == ['J'], (h, p.ev("__calls"))
+                      job="s=>__calls.push('J')"))
+    p.ev("['A1','A2'].forEach(c=>enqueue('https://www.instagram.com/p/'+c+'/','best',null,{})); pump();"); p.wait(20000)
+    h = p.ev("__h"); assert len(h) == 1 and h[0][2] == 'instagram' and p.ev("__calls") == [], (h, p.ev("__calls"))
     assert p.ev("igBlockAt()>Date.now() && (LS('igPubBlock')||0)>Date.now()"); p.close()
+
+@test
+def ig_who_shows_name(pw):   # 貼好小號：問一次是哪個帳號，平台頁顯示 @名稱
+    p = Page(pw, mock(saveCookies="()=>true", cookieInfo="()=>'{\"has\":true,\"time\":1}'", http=http_reply(json.dumps({"user": {"username": "burner01"}, "status": "ok"}))))
+    p.ev("saveCode(SITES.find(x=>x.ck==='instagram'), 'sessionid=AAA; csrftoken=c; ds_user_id=42')"); p.wait(12000)
+    assert p.ev("LS('igMe')") == 'burner01' and '/users/42/info/' in p.ev("__h[0][1]"), p.ev("__h")
+    p.ev("page('sites')"); p.wait(300); assert '@burner01' in p.ev("$('#sites').textContent"); p.close()
 
 @test
 def ig_story_needs_login(pw):   # 限時動態沒登入：不去問，直接說要登入
